@@ -20,7 +20,6 @@
 #pragma once
 #include "UnicodeUtils.h"
 #include <vector>
-#include "git2/sys/errors.h"
 
 /**
 * \ingroup Utils
@@ -198,17 +197,7 @@ public:
 
 	int Open(const char* gitDirA)
 	{
-		if (const int ret = git_repository_open(GetPointer(), gitDirA); ret < 0)
-			return ret;
-
-		if (git_repository_oid_type(*this) != GIT_OID_SHA1)
-		{
-			Free();
-			git_error_set(GIT_ERROR_REPOSITORY, "unknown object format");
-			return -1;
-		}
-
-		return 0;
+		return git_repository_open(GetPointer(), gitDirA);
 	}
 
 	CAutoRepository(const CAutoRepository&) = delete;

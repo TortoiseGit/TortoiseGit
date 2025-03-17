@@ -88,6 +88,7 @@ bool ResolveProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, 
 		}
 	}
 
+	const auto hashType = g_Git.GetCurrentRepoHashType();
 	int destinationStage = (m_resolveWith == ResolveWith::Theirs ? 3 : 2);
 	CMassiveGitTask addTask{ L"add -f" };
 	CMassiveGitTask rmTask{ L"rm -f" };
@@ -97,7 +98,7 @@ bool ResolveProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, 
 	for (auto& path : m_targetPathList)
 	{
 		bool baseIsFile = true, localIsFile = true, remoteIsFile = true;
-		CGitHash baseHash, localHash, remoteHash;
+		CGitHash baseHash{ hashType }, localHash{ hashType }, remoteHash{ hashType };
 		if (!gitIndex)
 		{
 			CString cmd;
@@ -117,7 +118,7 @@ bool ResolveProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, 
 				return false;
 			}
 
-			if (int ret = CGit::ParseConflictHashesFromLsFile(vector, baseHash, baseIsFile, localHash, localIsFile, remoteHash, remoteIsFile); ret == 1)
+			if (int ret = CGit::ParseConflictHashesFromLsFile(vector, hashType, baseHash, baseIsFile, localHash, localIsFile, remoteHash, remoteIsFile); ret == 1)
 			{
 				list->AddNotify(new CGitProgressList::WC_File_NotificationData(path, Git_WC_Notify_Action::Skip));
 				++m_itemCount;

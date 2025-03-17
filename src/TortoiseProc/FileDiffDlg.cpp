@@ -416,7 +416,7 @@ void CFileDiffDlg::DoDiff(int selIndex, bool blame)
 	auto fd1 = fd2;
 	if (m_rev2.m_CommitHash.IsEmpty() && g_Git.IsInitRepos())
 	{
-		if (const auto ret = CGitDiff::DiffNull(GetSafeHwnd(), fd2, GitRev::GetWorkingCopyRef(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
+		if (const auto ret = CGitDiff::DiffNull(GetSafeHwnd(), fd2, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
 			MessageBox(ret.error(), L"TortoiseGit", MB_ICONERROR);
 		return;
 	}

@@ -156,7 +156,7 @@
 			<important>
 				<title>Uninitialized submodules</title>
 				<para>
-					If the submodule is not yet initialized the resolve submodule conflict dialog only shows the commit IDs (SHA-1). Also, the conflict cannot be resolved automatically:
+					If the submodule is not yet initialized the resolve submodule conflict dialog only shows the commit IDs (OID/SHA-1/SHA-256). Also, the conflict cannot be resolved automatically:
 					First, you have to manually clone the submodule into the right folder. Then, you can resolve the conflict using TortoiseGit or git (by checking out the right commit in the submodule and committing the parent working tree).
 				</para>
 			</important>

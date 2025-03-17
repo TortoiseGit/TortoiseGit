@@ -715,7 +715,7 @@ bool CAppUtils::LaunchTortoiseBlame(const CString& sBlameFile, const CString& Re
 	viewer += L"TortoiseGitBlame.exe";
 	viewer += L"\" /path:";
 	viewer += CCmdLineParser::EscapeValue(sBlameFile);
-	if (!Rev.IsEmpty() && Rev != GitRev::GetWorkingCopyRef())
+	if (!Rev.IsEmpty() && Rev != GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()))
 		viewer += L" /rev:" + CCmdLineParser::EscapeValue(Rev);
 	if (!g_sGroupingUUID.IsEmpty())
 	{
@@ -1672,7 +1672,7 @@ void CAppUtils::GetConflictTitles(CString* baseText, CString& mineText, CGitHash
 		mineText = L"Branch being rebased onto";
 		if (!CStringUtils::ReadStringFromTextFile(adminDir + L"tgitrebase.active\\onto", mineText))
 		{
-			CGitHash hash;
+			CGitHash hash{ g_Git.GetCurrentRepoHashType() };
 			if (guessBranch && !g_Git.GetHash(hash, L"rebase-apply/onto"))
 			{
 				if (g_Git.GuessRefForHash(mineText, hash) == 0)
@@ -1740,13 +1740,14 @@ bool CAppUtils::ConflictEdit(HWND hWnd, CTGitPath& path, bool bAlternativeTool /
 	if (g_Git.Run(cmd, &vector))
 		return FALSE;
 
+	const auto hashType = g_Git.GetCurrentRepoHashType();
 	CString baseTitle, mineTitle, theirsTitle;
-	CGitHash mineHash, theirsHash;
+	CGitHash mineHash{ hashType }, theirsHash{ hashType };
 	GetConflictTitles(&baseTitle, mineTitle, &mineHash, theirsTitle, &theirsHash, isRebase);
 
-	CGitHash baseHash, localHash, remoteHash;
+	CGitHash baseHash{ hashType }, localHash{ hashType }, remoteHash{ hashType };
 	bool baseIsFile = true, localIsFile = true, remoteIsFile = true;
-	if (CGit::ParseConflictHashesFromLsFile(vector, baseHash, baseIsFile, localHash, localIsFile, remoteHash, remoteIsFile))
+	if (CGit::ParseConflictHashesFromLsFile(vector, hashType, baseHash, baseIsFile, localHash, localIsFile, remoteHash, remoteIsFile))
 		return FALSE;
 
 	if (!baseIsFile || !localIsFile || !remoteIsFile)
@@ -2499,7 +2500,7 @@ static bool DoFetch(HWND hWnd, const CString& url, const bool fetchAllRemotes, c
 	}
 
 	CString upstream = L"FETCH_HEAD";
-	CGitHash oldUpstreamHash;
+	CGitHash oldUpstreamHash{ g_Git.GetCurrentRepoHashType() };
 	if (runRebase)
 	{
 		STRING_VECTOR list;
@@ -2625,12 +2626,12 @@ static bool DoFetch(HWND hWnd, const CString& url, const bool fetchAllRemotes, c
 		if (exitCode || !runRebase)
 			return;
 
-		CGitHash remoteBranchHash;
+		CGitHash remoteBranchHash{ g_Git.GetCurrentRepoHashType() };
 		g_Git.GetHash(remoteBranchHash, upstream);
 
 		if (runRebase == 1)
 		{
-			CGitHash headHash, commonAcestor;
+			CGitHash headHash, commonAcestor{ g_Git.GetCurrentRepoHashType() };
 			if (!g_Git.GetHash(headHash, L"HEAD") && (remoteBranchHash == headHash || (g_Git.IsFastForward(upstream, L"HEAD", &commonAcestor) && commonAcestor == remoteBranchHash)) && CMessageBox::ShowCheck(hWnd, IDS_REBASE_CURRENTBRANCHUPTODATE, IDS_APPNAME, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2, L"OpenRebaseRemoteBranchEqualsHEAD", IDS_MSGBOX_DONOTSHOWAGAIN) == IDNO)
 				return;
 

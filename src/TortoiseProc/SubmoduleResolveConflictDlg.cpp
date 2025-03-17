@@ -38,6 +38,9 @@ CSubmoduleResolveConflictDlg::CSubmoduleResolveConflictDlg(CWnd* pParent /*=null
 	, m_nChangeTypeTheirs(CGitDiff::ChangeType::Unknown)
 	, m_bRevertTheirMy(false)
 	, m_bResolved(false)
+	, m_sBaseHash(g_Git.GetCurrentRepoHashType())
+	, m_sMineHash(g_Git.GetCurrentRepoHashType())
+	, m_sTheirsHash(g_Git.GetCurrentRepoHashType())
 {
 }
 

@@ -136,6 +136,7 @@
     <ClInclude Include="..\..\src\version.h" />
     <ClInclude Include="AutoTempDir.h" />
     <ClInclude Include="gtest_helper.h" />
+    <ClInclude Include="GitTestHashMapping.h" />
     <ClInclude Include="RepositoryFixtures.h" />
     <ClInclude Include="stdafx.h" />
   </ItemGroup>

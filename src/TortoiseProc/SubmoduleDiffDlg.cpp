@@ -33,6 +33,8 @@ CSubmoduleDiffDlg::CSubmoduleDiffDlg(CWnd* pParent /*=nullptr*/)
 	, m_bDirty(false)
 	, m_nChangeType(CGitDiff::ChangeType::Unknown)
 	, m_bRefresh(false)
+	, m_sFromHash(g_Git.GetCurrentRepoHashType())
+	, m_sToHash(g_Git.GetCurrentRepoHashType())
 {
 }
 
@@ -255,7 +257,7 @@ void CSubmoduleDiffDlg::OnBnClickedShowDiff()
 		sCmd.Format(L"/command:repostatus /path:%s", static_cast<LPCWSTR>(CCmdLineParser::EscapeValue(g_Git.CombinePath(m_sPath))));
 	else
 	{
-		sCmd.Format(L"/command:showcompare /path:%s /revision1:%s /revision2:%s", static_cast<LPCWSTR>(CCmdLineParser::EscapeValue(g_Git.CombinePath(m_sPath))), static_cast<LPCWSTR>(m_sFromHash.ToString()), ((m_bDirty && m_nChangeType == CGitDiff::ChangeType::Unknown) || m_ctrlShowDiffBtn.GetCurrentEntry() == 1) ? GitRev::GetWorkingCopyRef() : static_cast<LPCWSTR>(m_sToHash.ToString()));
+		sCmd.Format(L"/command:showcompare /path:%s /revision1:%s /revision2:%s", static_cast<LPCWSTR>(CCmdLineParser::EscapeValue(g_Git.CombinePath(m_sPath))), static_cast<LPCWSTR>(m_sFromHash.ToString()), ((m_bDirty && m_nChangeType == CGitDiff::ChangeType::Unknown) || m_ctrlShowDiffBtn.GetCurrentEntry() == 1) ? GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()) : static_cast<LPCWSTR>(m_sToHash.ToString()));
 
 		if (!!(GetAsyncKeyState(VK_SHIFT) & 0x8000))
 			sCmd += L" /alternative";

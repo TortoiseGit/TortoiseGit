@@ -224,6 +224,9 @@
     <ClInclude Include="..\..\src\TortoiseProc\GitDiffUI.h">
       <Filter>TortoiseProc</Filter>
     </ClInclude>
+    <ClInclude Include="GitTestHashMapping.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp">

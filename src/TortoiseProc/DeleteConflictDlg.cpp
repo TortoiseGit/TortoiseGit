@@ -35,6 +35,8 @@ CDeleteConflictDlg::CDeleteConflictDlg(CWnd* pParent /*=nullptr*/)
 	, m_bShowModifiedButton(FALSE)
 	, m_bIsDelete(FALSE)
 	, m_bDiffMine(true)
+	, m_LocalHash(g_Git.GetCurrentRepoHashType())
+	, m_RemoteHash(g_Git.GetCurrentRepoHashType())
 {
 }
 

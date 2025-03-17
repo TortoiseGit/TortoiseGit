@@ -418,6 +418,8 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const st
 	if (size != fileSize.LowPart)
 		return -1;
 
+	const auto hashLength = 2 * CGitHash::HashLength(m_hashType);
+
 	std::string_view remaining(buff.get(), size);
 	// the header line (e.g. "# pack-refs with: peeled fully-peeled sorted ") tells whether refs are sorted by byte order
 	bool isSorted = false;
@@ -443,17 +445,17 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const st
 		if (line.front() == '^')
 			continue;
 
-		if (line.size() <= 2 * GIT_HASH_SIZE || line[2 * GIT_HASH_SIZE] != ' ')
+		if (line.size() <= hashLength || line[hashLength] != ' ')
 			return -1;
 
-		const auto ref = line.substr(2 * GIT_HASH_SIZE + 1);
+		const auto ref = line.substr(hashLength + 1);
 		const auto cmp = ref <=> headRef;
 		if (isSorted && cmp > 0) // sorted file: we passed the position where headRef would be
 			break;
 		if (cmp != 0)
 			continue;
 
-		CGitHash refHash = CGitHash::FromHexStr(line.substr(0, 2 * GIT_HASH_SIZE));
+		CGitHash refHash = CGitHash::FromHexStr(line.substr(0, hashLength), m_hashType);
 		if (refHash.IsEmpty())
 			return -1;
 
@@ -508,7 +510,7 @@ int CGitHeadFileList::ReadHeadHashAndTree(const CString& gitdir, const bool igno
 	CAutoConfig temp{ true };
 	git_config_add_file_ondisk(temp, CGit::GetGitPathStringA(projectConfig), GIT_CONFIG_LEVEL_LOCAL, nullptr, FALSE);
 	if (CAutoBuf configValue; git_config_get_string_buf(configValue, temp, "extensions.objectformat") == 0 && std::string_view(configValue->ptr, configValue->size) == "sha256")
-		return -1;
+		m_hashType = GIT_HASH_TYPE::GIT_HASH_SHA256;
 
 	CAutoFile hfile = OpenFile(m_HeadFile);
 
@@ -549,7 +551,7 @@ int CGitHeadFileList::ReadHeadHashAndTree(const CString& gitdir, const bool igno
 		if (!href) // may be a reference in packed-refs file or unborn branch
 			return ReadHeadHashFromPackedRefs(gitdir, svBuffer, ignoreCase);
 
-		char bufferHash[2 * GIT_HASH_SIZE + 8]; // read more chars than required for SHA-1 so that we can detect whether we only read a partial hash/string
+		char bufferHash[2 * GIT_HASH_MAX_SIZE + 8]; // read more chars than HASH so that we can detect whether we only read a partial hash/string
 		DWORD sizeHash = 0;
 		if (!::ReadFile(href, bufferHash, sizeof(bufferHash), &sizeHash, nullptr))
 			return -1;
@@ -563,11 +565,12 @@ int CGitHeadFileList::ReadHeadHashAndTree(const CString& gitdir, const bool igno
 		// fallthrough
 	}
 
-	if (svBuffer.size() < 2 * GIT_HASH_SIZE || svBuffer.size() > 2 * GIT_HASH_SIZE && (svBuffer[2 * GIT_HASH_SIZE] != '\t' && svBuffer[2 * GIT_HASH_SIZE] != ' ' && svBuffer[2 * GIT_HASH_SIZE] != '\r' && svBuffer[2 * GIT_HASH_SIZE] != '\n'))
+	const auto hashLength = 2 * CGitHash::HashLength(m_hashType);
+	if (svBuffer.size() < hashLength || svBuffer.size() > hashLength && (svBuffer[hashLength] != '\t' && svBuffer[hashLength] != ' ' && svBuffer[hashLength] != '\r' && svBuffer[hashLength] != '\n'))
 		return -1;
 
 	bool isOK = false;
-	m_Head = CGitHash::FromHexStr(svBuffer.substr(0, 2 * GIT_HASH_SIZE), &isOK);
+	m_Head = CGitHash::FromHexStr(svBuffer.substr(0, hashLength), m_hashType, &isOK);
 	if (!isOK)
 		return -1;
 

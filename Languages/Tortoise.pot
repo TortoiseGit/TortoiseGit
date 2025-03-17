@@ -2962,7 +2962,7 @@ msgid "Copy"
 msgstr ""
 
 #. Resource IDs: (IDS_BLAME_POPUP_COPYHASHTOCLIPBOARD, IDS_COPY_COMMIT_HASH)
-msgid "Copy SHA-1 to clipboard"
+msgid "Copy OID to clipboard"
 msgstr ""
 
 #. Resource IDs: (IDS_STATUSLIST_CONTEXT_COPYEXT)
@@ -6659,6 +6659,10 @@ msgstr ""
 msgid "OEM-US"
 msgstr ""
 
+#. Resource IDs: (IDS_HASH, IDS_LOG_FILTER_REVS, IDS_LOG_HASH)
+msgid "OID"
+msgstr ""
+
 #. Resource IDs: (Dialog AFX_IDD_NEWTYPEDLG: Control id 1, Dialog IDD_ABOUT: Control id 1, Dialog IDD_ABOUTBOX: Control id 1, Dialog IDD_ADD: Control id 1, Dialog IDD_ADD_REMOTE: Control id 1, Dialog IDD_BISECTSTART: Control id 1, Dialog IDD_BROWSE_REFS: Control id 1, Dialog IDD_BUGTRAQREGEXTESTER: Control id 1, Dialog IDD_CHANGEDFILES: Control id 1, Dialog IDD_CLEAN: Control id 1, Dialog IDD_CLONE: Control id 1, Dialog IDD_CREATECHANGELIST: Control id 1, Dialog IDD_CREATEREPO: Control id 1, Dialog IDD_ENCODING: Control id 1, Dialog IDD_EXPORT: Control id 1, Dialog IDD_FORMAT_PATCH: Control id 1, Dialog IDD_GITSWITCH: Control id 1, Dialog IDD_GOTO: Control id 1, Dialog IDD_GOTODLG: Control id 1, Dialog IDD_HISTORYDLG: Control id 1, Dialog IDD_IGNORE: Control id 1, Dialog IDD_INPUTDLG: Control id 1, Dialog IDD_LOGMESSAGE: Control id 1, Dialog IDD_LOGORDERING: Control id 1, Dialog IDD_MERGE: Control id 1, Dialog IDD_MERGEABORT: Control id 1, Dialog IDD_NEW_BRANCH_TAG: Control id 1, Dialog IDD_OPEN: Control id 1, Dialog IDD_OPENDLG: Control id 1, Dialog IDD_PROMPT: Control id 1, Dialog IDD_PULLFETCH: Control id 1, Dialog IDD_PUSH: Control id 1, Dialog IDD_REFLOG: Control id 1, Dialog IDD_REGEXFILTER: Control id 1, Dialog IDD_REGEXFILTERS: Control id 1, Dialog IDD_RENAME: Control id 1, Dialog IDD_REPOSITORY_BROWSER: Control id 1, Dialog IDD_REQUESTPULL: Control id 1, Dialog IDD_RESET: Control id 1, Dialog IDD_RESOLVE: Control id 1, Dialog IDD_RESOLVE_CONFLICT: Control id 4569, Dialog IDD_REVERT: Control id 1, Dialog IDD_SELECTREMOTEREF: Control id 1, Dialog IDD_SETTINGSBUGTRAQADV: Control id 1, Dialog IDD_SETTINGSHOOKCONFIG: Control id 1, Dialog IDD_SETTINGSPROGSADV: Control id 1, Dialog IDD_SIMPLEPROMPT: Control id 1, Dialog IDD_STASH: Control id 1, Dialog IDD_STATGRAPH: Control id 1, Dialog IDD_SUBMODULE_ADD: Control id 1, Dialog IDD_SUBMODULE_UPDATE: Control id 1, Dialog IDD_SVNDCOMMITTYPE: Control id 1, Dialog IDD_SVNIGNORE: Control id 1, Dialog IDD_SVNPROGRESS: Control id 1, Dialog IDD_TOOLASSOC: Control id 1, Dialog IDD_URL: Control id 1, Dialog IDD_USER_PASSWD: Control id 1, Dialog IDD_WORKTREE_CREATE: Control id 1, Dialog IDD_WORKTREE_LIST: Control id 1, IDS_MSGBOX_OK)
 msgid "OK"
 msgstr ""
@@ -7967,12 +7971,12 @@ msgstr ""
 msgid "S&witch/Checkout..."
 msgstr ""
 
-#. Resource IDs: (IDS_HASH, IDS_LOG_FILTER_REVS, IDS_LOG_HASH)
-msgid "SHA-1"
-msgstr ""
-
 #. Resource IDs: (Dialog IDD_CERTCHECK: Control id 65535)
 msgid "SHA-1:"
+msgstr ""
+
+#. Resource IDs: (Dialog IDD_CREATEREPO: Control id 1655)
+msgid "SHA-256"
 msgstr ""
 
 #. Resource IDs: (Dialog IDD_CERTCHECK: Control id 65535)
@@ -8602,7 +8606,7 @@ msgid "Show log &before rename/copy"
 msgstr ""
 
 #. Resource IDs: (ID_VIEW_SHOWLOGID - Menu)
-msgid "Show log ID instead of SHA-1"
+msgid "Show log ID instead of OID"
 msgstr ""
 
 #. Resource IDs: (IDS_SHOWLOG_OF)

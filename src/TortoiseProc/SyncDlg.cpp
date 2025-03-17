@@ -46,6 +46,8 @@ CSyncDlg::CSyncDlg(CWnd* pParent /*=nullptr*/)
 , m_bForce(BST_UNCHECKED)
 , m_startTick(GetTickCount64())
 , m_cliOutputParser(CProgressDlg::s_iSizeLimit)
+, m_oldHash(g_Git.GetCurrentRepoHashType())
+, m_oldRemoteHash(g_Git.GetCurrentRepoHashType())
 {
 	m_pTooltip = &m_tooltips;
 }

@@ -42,7 +42,7 @@ struct GitWCRev_t
 		HeadHashReadable[0] = '\0';
 	}
 
-	char HeadHashReadable[GIT_OID_SHA1_HEXSIZE + 1];
+	char HeadHashReadable[GIT_OID_MAX_HEXSIZE + 1];
 	std::string HeadAuthor;
 	std::string HeadEmail;
 	__time64_t HeadTime;
@@ -57,6 +57,6 @@ struct GitWCRev_t
 	BOOL bIsTagged;					// True if HEAD is tagged
 	BOOL bIsUnborn;					// True if branch in unborn
 	size_t NumCommits;				// Number of commits for the current branch
-	std::string CurrentBranch;		// Name of the current branch, SHA-1 if detached head
+	std::string CurrentBranch;		// Name of the current branch, OID if detached head
 	std::set<std::string> ignorepatterns; // a list of file patterns to ignore
 };

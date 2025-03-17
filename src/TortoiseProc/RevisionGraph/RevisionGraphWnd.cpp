@@ -93,6 +93,7 @@ CRevisionGraphWnd::CRevisionGraphWnd()
 	, m_bShowBranchingsMerges(false)
 	, m_bShowAllTags(true)
 	, m_bArrowPointToMerges(false)
+	, m_HeadHash(g_Git.GetCurrentRepoHashType())
 {
 	WNDCLASS wndcls;
 	HINSTANCE hInst = AfxGetInstanceHandle();
@@ -1309,7 +1310,7 @@ void CRevisionGraphWnd::OnContextMenu(CWnd* /*pWnd*/, CPoint point)
 		break;
 	case ID_COMPAREWT:
 		if (m_SelectedEntry1)
-			CompareRevs(CGitHash().ToString());
+			CompareRevs(CGitHash(g_Git.GetCurrentRepoHashType()).ToString());
 		break;
 	}
 }

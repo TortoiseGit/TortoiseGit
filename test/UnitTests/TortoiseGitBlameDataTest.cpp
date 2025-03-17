@@ -21,6 +21,7 @@
 #include "Git.h"
 #include "TortoiseGitBlameData.h"
 #include "RepositoryFixtures.h"
+#include "GitTestHashMapping.h"
 
 class CTortoiseGitBlameDataRepositoryFixture : public CBasicGitWithTestRepoFixture
 {
@@ -171,17 +172,26 @@ class CTortoiseGitBlameDataAsciiSHA1Fixture : public CBasicGitWithTestRepoFixtur
 {
 };
 
-INSTANTIATE_TEST_SUITE_P(CTortoiseGitBlameData, CTortoiseGitBlameDataAsciiSHA1Fixture, testing::Values(LIBGIT2), GitBackendName);
-
-TEST_P(CTortoiseGitBlameDataAsciiSHA1Fixture, AsciiFile)
+class CTortoiseGitBlameDataAsciiSHA256Fixture : public CBasicGitWithTestRepoFixture
 {
+public:
+	CTortoiseGitBlameDataAsciiSHA256Fixture() : CBasicGitWithTestRepoFixture(L"git-repo1.sha256") {};
+};
+
+INSTANTIATE_TEST_SUITE_P(CTortoiseGitBlameData, CTortoiseGitBlameDataAsciiSHA1Fixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(CTortoiseGitBlameData, CTortoiseGitBlameDataAsciiSHA256Fixture, testing::Values(LIBGIT2), GitBackendName);
+
+static void BlameAsciiFileTests(GIT_HASH_TYPE hashType)
+{
+	ASSERT_EQ(hashType, g_Git.GetCurrentRepoHashType());
+
 	const auto blameData = RunBlame(L"HEAD", L"ascii.txt");
 	auto data = ParseBlame(blameData);
 
 	EXPECT_EQ(CP_UTF8, data.UpdateEncoding(CP_UTF8));
 
-	const auto addedHash = CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb");
-	const auto changedHash = CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6");
+	const auto addedHash = TestGitHash(L"1fc3c9688e27596d8717b54f2939dc951568f6cb", hashType);
+	const auto changedHash = TestGitHash(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hashType);
 
 	const struct
 	{
@@ -216,4 +226,14 @@ TEST_P(CTortoiseGitBlameDataAsciiSHA1Fixture, AsciiFile)
 		EXPECT_STREQ(expected.filename, data.GetFilename(i));
 		EXPECT_STREQ(expected.author, data.GetAuthor(i));
 	}
+}
+
+TEST_P(CTortoiseGitBlameDataAsciiSHA1Fixture, AsciiFile)
+{
+	BlameAsciiFileTests(GIT_HASH_TYPE::GIT_HASH_SHA1);
+}
+
+TEST_P(CTortoiseGitBlameDataAsciiSHA256Fixture, AsciiFile)
+{
+	BlameAsciiFileTests(GIT_HASH_TYPE::GIT_HASH_SHA256);
 }

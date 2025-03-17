@@ -1008,8 +1008,11 @@ int CTGitPathList::ParserFromLsFileSimple(const BYTE_VECTOR& out, unsigned int a
 }
 
 // similar code in CGit::ParseConflictHashesFromLsFile
-int CTGitPathList::ParserFromLsFile(const BYTE_VECTOR& out)
+int CTGitPathList::ParserFromLsFile(const BYTE_VECTOR& out, const GIT_HASH_TYPE hashType)
 {
+	const auto hashLength = 2 * CGitHash::HashLength(hashType);
+	const auto prefixLength = strlen("H 100644 ") + hashLength + strlen(" 0\t"); // <tag> <mode> <object> <stage>\t<file>
+
 	size_t pos = 0;
 	const size_t end = out.size();
 	CTGitPath path;
@@ -1043,7 +1046,7 @@ int CTGitPathList::ParserFromLsFile(const BYTE_VECTOR& out)
 
 		++pos;
 		const size_t fileNameEnd = out.find(0, pos);
-		if (fileNameEnd == CGitByteArray::npos || fileNameEnd == pos || pos - lineStart != strlen("H 100644 ") + 2 * GIT_HASH_SIZE + strlen(" 0\t")) // <tag> <mode> <object> <stage>\t<file>
+		if (fileNameEnd == CGitByteArray::npos || fileNameEnd == pos || pos - lineStart != prefixLength)
 			return -1;
 		CString pathstring = CUnicodeUtils::GetUnicode(std::string_view(&out[pos], fileNameEnd - pos));
 		// SetFromGit resets the path
@@ -1250,7 +1253,7 @@ int CTGitPathList::ParserFromLog(const BYTE_VECTOR& log)
 
 			const size_t statusEnd = log.find('\0', pos);
 			/*
-			 * There are at least two modes (each 6 characters) and two hashes (variable length [4, 40], cf. https://github.com/git/git/blob/master/environment.c#L18)
+			 * There are at least two modes (each 6 characters) and two hashes (variable length [4, 64], cf. https://github.com/git/git/blob/master/environment.c#L18)
 			 * and the status (a char + optional score), each separated by space
 			 */
 			if (statusEnd == BYTE_VECTOR::npos || statusEnd - pos < ((6 + 1) + (6 + 1) + (4 + 1) + (4 + 1) + 1))

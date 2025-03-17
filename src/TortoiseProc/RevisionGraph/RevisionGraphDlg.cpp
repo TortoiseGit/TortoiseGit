@@ -546,11 +546,11 @@ LRESULT CRevisionGraphDlg::OnFindDialogMessage(WPARAM /*wParam*/, LPARAM /*lPara
 		CString str;
 		str = m_pFindDialog->GetFindString();
 
-		CGitHash hash;
+		CGitHash hash{ g_Git.GetCurrentRepoHashType() };
 
 		if (!str.IsEmpty())
 		{
-			if (g_Git.GetHash(hash, str + L"^{}")) // add ^{} in order to get the correct SHA-1 (especially for signed tags)
+			if (g_Git.GetHash(hash, str + L"^{}")) // add ^{} in order to get the correct OID (especially for signed tags)
 				MessageBox(g_Git.GetGitLastErr(L"Could not get hash of ref \"" + str + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
 		}
 

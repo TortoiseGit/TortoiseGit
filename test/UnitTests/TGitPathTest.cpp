@@ -27,6 +27,7 @@
 #include "AutoTempDir.h"
 #include "gtest_helper.h"
 #include <fstream>
+#include "GitTestHashMapping.h"
 
 TEST(CTGitPath, SlashPathConversions)
 {
@@ -1872,7 +1873,7 @@ TEST(CTGitPath, ParserFromLog_Invalid)
 	}
 }
 
-static void setFlagOnFileInIndex(CAutoIndex& gitindex, const CString& filename, bool assumevalid, bool skipworktree)
+static void setFlagOnFileInIndex(CAutoIndex& gitindex, const CString& filename, const bool assumevalid, const bool skipworktree)
 {
 	size_t idx = SIZE_T_MAX;
 	EXPECT_TRUE(git_index_find(&idx, gitindex, CUnicodeUtils::GetUTF8(filename)) == 0);
@@ -1982,7 +1983,7 @@ TEST(CTGitPath, ParserFromLsFile_Empty)
 {
 	CGitByteArray byteArray;
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	EXPECT_EQ(0, testList.GetCount());
 }
 
@@ -1992,7 +1993,7 @@ TEST(CTGitPath, ParserFromLsFile_NormalRepo)
 	CGitByteArray byteArray;
 	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	EXPECT_EQ(3, testList.GetCount());
 	EXPECT_STREQ(L"README.md", testList[0].GetGitPathString());
 	EXPECT_STREQ(L"taskxml.xsd", testList[1].GetGitPathString());
@@ -2014,7 +2015,7 @@ TEST(CTGitPath, ParserFromLsFile_RepoWithSubmodule)
 	CGitByteArray byteArray;
 	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	ASSERT_EQ(1, testList.GetCount());
 	EXPECT_STREQ(L"ext/gtest", testList[0].GetGitPathString());
 	EXPECT_STREQ(L"", testList[0].GetGitOldPathString());
@@ -2031,36 +2032,125 @@ TEST(CTGitPath, ParserFromLsFile_Invalid)
 		CGitByteArray byteArray;
 		byteArray.append(git_ls_file_u_t_z_output, i);
 		CTGitPathList testList;
-		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray));
+		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	}
 	{
 		constexpr char git_ls_file_u_t_z_outputInvalidFilename[] = { "something" };
 		CGitByteArray byteArray;
 		byteArray.append(git_ls_file_u_t_z_outputInvalidFilename, sizeof(git_ls_file_u_t_z_outputInvalidFilename));
 		CTGitPathList testList;
-		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray));
+		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	}
 	{
 		constexpr char git_ls_file_u_t_z_outputInvalidFilename[] = { "    " };
 		CGitByteArray byteArray;
 		byteArray.append(git_ls_file_u_t_z_outputInvalidFilename, sizeof(git_ls_file_u_t_z_outputInvalidFilename));
 		CTGitPathList testList;
-		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray));
+		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	}
 	{
 		constexpr char git_ls_file_u_t_z_outputInvalidFilename[] = { "   	" };
 		CGitByteArray byteArray;
 		byteArray.append(git_ls_file_u_t_z_outputInvalidFilename, sizeof(git_ls_file_u_t_z_outputInvalidFilename));
 		CTGitPathList testList;
-		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray));
+		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	}
 	{
 		constexpr char git_ls_file_u_t_z_outputInvalidFilename[] = { "   	e" };
 		CGitByteArray byteArray;
 		byteArray.append(git_ls_file_u_t_z_outputInvalidFilename, sizeof(git_ls_file_u_t_z_outputInvalidFilename));
 		CTGitPathList testList;
-		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray));
+		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	}
+}
+
+TEST(CTGitPath, ParserFromLsFile_NormalRepo_SHA256)
+{
+	constexpr char git_ls_file_u_t_z_output[] = { "H 100644 73aea48a4ede6d3ca43bc3273c52e81a5d73944773aea48a4ede6d3ca43bc327 0	README.md\0H 100644 e2780959232e32e0cce8c1866d36b04db85481a6e2780959232e32e0cce8c186 0	taskxml.xsd\0H 100644 49aa0e1b2e9fcd752767863a1208ad5b5afb254f49aa0e1b2e9fcd752767863a 0	whitepaper.md" };
+	CGitByteArray byteArray;
+	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
+	CTGitPathList testList;
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA256));
+	ASSERT_EQ(3, testList.GetCount());
+	EXPECT_STREQ(L"README.md", testList[0].GetGitPathString());
+	EXPECT_STREQ(L"taskxml.xsd", testList[1].GetGitPathString());
+	EXPECT_STREQ(L"whitepaper.md", testList[2].GetGitPathString());
+	EXPECT_EQ(0U, testList[0].m_Action);
+	EXPECT_EQ(0U, testList[1].m_Action);
+	EXPECT_EQ(0U, testList[2].m_Action);
+	EXPECT_FALSE(testList[0].IsDirectory());
+	EXPECT_FALSE(testList[1].IsDirectory());
+	EXPECT_FALSE(testList[2].IsDirectory());
+}
+
+TEST(CTGitPath, ParserFromLsFile_SHA1HashWithSHA256Type)
+{
+	constexpr char git_ls_file_u_t_z_output[] = { "H 100644 73aea48a4ede6d3ca43bc3273c52e81a5d739447 0	README.md" };
+	CGitByteArray byteArray;
+	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
+	CTGitPathList testList;
+	EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA256));
+}
+
+TEST(CTGitPath, ParserFromLsFile_SHA256HashWithSHA1Type)
+{
+	constexpr char git_ls_file_u_t_z_output[] = { "H 100644 73aea48a4ede6d3ca43bc3273c52e81a5d73944773aea48a4ede6d3ca43bc327 0	README.md" };
+	CGitByteArray byteArray;
+	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
+	CTGitPathList testList;
+	EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
+}
+
+TEST(CTGitPath, ParserFromLsFile_RepoWithSubmodule_SHA256)
+{
+	constexpr char git_ls_file_u_t_z_output[] = { "H 160000 d4eaf3c5d0994eb0112c17aa3c732022eb9fdf6bd4eaf3c5d0994eb0112c17aa 0	ext/gtest" };
+	CGitByteArray byteArray;
+	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
+	CTGitPathList testList;
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA256));
+	ASSERT_EQ(1, testList.GetCount());
+	EXPECT_STREQ(L"ext/gtest", testList[0].GetGitPathString());
+	EXPECT_EQ(0U, testList[0].m_Action);
+	EXPECT_TRUE(testList[0].IsDirectory());
+}
+
+TEST(CTGitPath, ParserFromLsFile_Invalid_SHA256)
+{
+	constexpr char git_ls_file_u_t_z_output[] = { "H 160000 d4eaf3c5d0994eb0112c17aa3c732022eb9fdf6bd4eaf3c5d0994eb0112c17aa 0	ext/gtest" };
+	for (int i = 1; i < sizeof(git_ls_file_u_t_z_output) - 1; ++i)
+	{
+		SCOPED_TRACE("i=" + std::to_string(i));
+		CGitByteArray byteArray;
+		byteArray.append(git_ls_file_u_t_z_output, i);
+		CTGitPathList testList;
+		EXPECT_EQ(-1, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA256));
+	}
+}
+
+TEST(CTGitPath, ParserFromLsFile_Merged_SingleFileConflict_SHA256)
+{
+	constexpr char git_ls_file_u_t_z_output[] = { "M 100644 1f9f46da1ee155aa765d6e379d9d19853358cb071f9f46da1ee155aa765d6e37 1	bla.txt\0M 100644 3aa011e7d3609ab9af90c4b10f616312d2be422f3aa011e7d3609ab9af90c4b1 2	bla.txt\0M 100644 56d252d69d535834b9fbfa6f6a633ecd505ea2e656d252d69d535834b9fbfa6f 3	bla.txt" };
+	CGitByteArray byteArray;
+	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
+	CTGitPathList testList;
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA256));
+	ASSERT_EQ(1, testList.GetCount());
+	EXPECT_STREQ(L"bla.txt", testList[0].GetGitPathString());
+	EXPECT_EQ(CTGitPath::LOGACTIONS_UNMERGED, testList[0].m_Action);
+	EXPECT_FALSE(testList[0].IsDirectory());
+}
+
+TEST(CTGitPath, ParserFromLsFile_Merged_SubmoduleConflict_DeletedModified_SHA256)
+{
+	constexpr char git_ls_files_u_t_z_output[] = { "M 160000 1f9f46da1ee155aa765d6e379d9d19853358cb071f9f46da1ee155aa765d6e37 1	libgit2\0M 160000 56d252d69d535834b9fbfa6f6a633ecd505ea2e656d252d69d535834b9fbfa6f 3	libgit2" };
+	CGitByteArray byteArray;
+	byteArray.append(git_ls_files_u_t_z_output, sizeof(git_ls_files_u_t_z_output));
+	CTGitPathList testList;
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA256));
+	ASSERT_EQ(1, testList.GetCount());
+	EXPECT_STREQ(L"libgit2", testList[0].GetGitPathString());
+	EXPECT_EQ(CTGitPath::LOGACTIONS_UNMERGED, testList[0].m_Action);
+	EXPECT_TRUE(testList[0].IsDirectory());
 }
 
 TEST(CTGitPath, ParserFromLsFile_Merged_SingleFileConflict)
@@ -2070,7 +2160,7 @@ TEST(CTGitPath, ParserFromLsFile_Merged_SingleFileConflict)
 	CGitByteArray byteArray;
 	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	ASSERT_EQ(1, testList.GetCount());
 	EXPECT_STREQ(L"bla.txt", testList[0].GetGitPathString());
 	EXPECT_STREQ(L"", testList[0].GetGitOldPathString());
@@ -2084,7 +2174,7 @@ TEST(CTGitPath, ParserFromLsFile_Merged_SubmoduleConflict_Simple)
 	CGitByteArray byteArray;
 	byteArray.append(git_ls_files_u_t_z_output, sizeof(git_ls_files_u_t_z_output));
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	ASSERT_EQ(1, testList.GetCount());
 	EXPECT_STREQ(L"libgit2", testList[0].GetGitPathString());
 	EXPECT_STREQ(L"", testList[0].GetGitOldPathString());
@@ -2099,7 +2189,7 @@ TEST(CTGitPath, ParserFromLsFile_Merged_SubmoduleConflict_DeletedModified)
 	CGitByteArray byteArray;
 	byteArray.append(git_ls_files_u_t_z_output, sizeof(git_ls_files_u_t_z_output));
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	ASSERT_EQ(1, testList.GetCount());
 	EXPECT_STREQ(L"libgit2", testList[0].GetGitPathString());
 	EXPECT_STREQ(L"", testList[0].GetGitOldPathString());
@@ -2115,7 +2205,7 @@ TEST(CTGitPath, ParserFromLsFile_Merged_SubmoduleConflict_ToNormalDir)
 	CGitByteArray byteArray;
 	byteArray.append(git_ls_files_u_t_z_output, sizeof(git_ls_files_u_t_z_output));
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	ASSERT_EQ(1, testList.GetCount());
 	EXPECT_STREQ(L"libgit2", testList[0].GetGitPathString());
 	EXPECT_STREQ(L"", testList[0].GetGitOldPathString());
@@ -2131,7 +2221,7 @@ TEST(CTGitPath, ParserFromLsFile_Merged_SubmoduleConflict_FileSubmodule)
 	CGitByteArray byteArray;
 	byteArray.append(git_ls_files_u_t_z_output, sizeof(git_ls_files_u_t_z_output));
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	ASSERT_EQ(1, testList.GetCount());
 	EXPECT_STREQ(L"libgit2", testList[0].GetGitPathString());
 	EXPECT_STREQ(L"", testList[0].GetGitOldPathString());
@@ -2146,7 +2236,7 @@ TEST(CTGitPath, ParserFromLsFile_Merged_DeletedFileConflict)
 	CGitByteArray byteArray;
 	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	ASSERT_EQ(1, testList.GetCount());
 	EXPECT_STREQ(L"Neues Textdokument.txt", testList[0].GetGitPathString());
 	EXPECT_STREQ(L"", testList[0].GetGitOldPathString());
@@ -2161,7 +2251,7 @@ TEST(CTGitPath, ParserFromLsFile_Merged_MultipleFilesConflict)
 	CGitByteArray byteArray;
 	byteArray.append(git_ls_file_u_t_z_output, sizeof(git_ls_file_u_t_z_output));
 	CTGitPathList testList;
-	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray));
+	EXPECT_EQ(0, testList.ParserFromLsFile(byteArray, GIT_HASH_TYPE::GIT_HASH_SHA1));
 	EXPECT_EQ(3, testList.GetCount()); // 3 files are conflicted
 	EXPECT_STREQ(L"OSMtracker.sln", testList[0].GetGitPathString());
 	EXPECT_STREQ(L"OSMtracker/frmMain.vb", testList[1].GetGitPathString());
@@ -2348,7 +2438,7 @@ TEST(CTGitPath, GetAbbreviatedRename)
 	EXPECT_STREQ(L"D/F/{ => F}/E", test.GetAbbreviatedRename());
 }
 
-static void HasStashDirTest(const bool reftable)
+static void HasStashDirTest(const GIT_HASH_TYPE hashType, const bool reftable)
 {
 	CAutoTempDir tmpDir;
 
@@ -2362,6 +2452,7 @@ static void HasStashDirTest(const bool reftable)
 	CAutoRepository repo;
 	git_repository_init_options opts = GIT_REPOSITORY_INIT_OPTIONS_INIT;
 	opts.refdb_type = reftable ? GIT_REFDB_REFTABLE : GIT_REFDB_FILES;
+	opts.oid_type = hashType == GIT_HASH_TYPE::GIT_HASH_SHA256 ? GIT_OID_SHA256 : GIT_OID_SHA1;
 	ASSERT_TRUE(git_repository_init_ext(repo.GetPointer(), CUnicodeUtils::GetUTF8(tmpDir.GetTempDir()), &opts) == 0);
 	// "git commit" follows and requires user to be set
 	CString configFile = tmpDir.GetTempDir() + L"\\.git\\config";
@@ -2395,18 +2486,23 @@ static void HasStashDirTest(const bool reftable)
 		return;
 
 	file = tmpDir.GetTempDir() + L"\\.git\\packed-refs";
-	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, L"# pack-refs with: peeled fully-peeled\nf3a76c72d89aebd63a0346dd92ecafecdc780822 refs/stashNotReal\n"));
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, CString(L"# pack-refs with: peeled fully-peeled\n") + TestSyntheticGitHash(L"f3a76c72d89aebd63a0346dd92ecafecdc780822", hashType).ToString() + L" refs/stashNotReal\n"));
 	EXPECT_FALSE(path.HasStashDir());
 }
 
 TEST(CTGitPath, HashStashDir)
 {
-	HasStashDirTest(false);
+	HasStashDirTest(GIT_HASH_TYPE::GIT_HASH_SHA1, false);
 }
 
 TEST(CTGitPath, HashStashDir_Reftable)
 {
-	HasStashDirTest(true);
+	HasStashDirTest(GIT_HASH_TYPE::GIT_HASH_SHA1, true);
+}
+
+TEST(CTGitPath, HashStashDir_SHA256)
+{
+	HasStashDirTest(GIT_HASH_TYPE::GIT_HASH_SHA256, false);
 }
 
 class CTGitPathWithTestRepoFixture : public CBasicGitWithTestRepoFixture

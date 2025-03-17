@@ -100,6 +100,7 @@ protected:
 		g_Git.m_IsUseGitDLL = m_Git.m_IsUseGitDLL;
 		g_Git.m_IsUseLibGit2 = m_Git.m_IsUseLibGit2;
 		g_Git.m_IsUseLibGit2_mask = m_Git.m_IsUseLibGit2_mask;
+		g_Git.m_hashType = m_Git.m_hashType;
 		// libgit relies on CWD being set to working tree
 		ASSERT_TRUE(::SetCurrentDirectory(m_Git.m_CurrentDir));
 
@@ -201,15 +202,29 @@ public:
 
 class CBasicGitWithEmptyRepositoryFixture : public CBasicGitFixture
 {
+public:
+	CBasicGitWithEmptyRepositoryFixture() = default;
+	CBasicGitWithEmptyRepositoryFixture(CString objectFormat)
+		: m_objectformat(objectFormat)
+	{}
+
 protected:
+	CString m_objectformat{"sha1"};
+
 	virtual void SetUp() override
 	{
 		ASSERT_NO_FATAL_FAILURE(CBasicGitFixture::SetUp());
-		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q -b master");
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q -b master --object-format=" + m_objectformat);
 		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config core.autocrlf false");
 		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config user.name User");
 		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config user.email user@example.com");
 	}
+};
+
+class CBasicGitWithEmptySHA256RepositoryFixture : public CBasicGitWithEmptyRepositoryFixture
+{
+public:
+	CBasicGitWithEmptySHA256RepositoryFixture() : CBasicGitWithEmptyRepositoryFixture(L"sha256") {};
 };
 
 class CBasicGitWithEmptyBareRepositoryFixture : public CBasicGitFixture
@@ -218,6 +233,6 @@ protected:
 	virtual void SetUp() override
 	{
 		ASSERT_NO_FATAL_FAILURE(CBasicGitFixture::SetUp());
-		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q --bare -b master");
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q --bare -b master --object-format=sha1");
 	}
 };

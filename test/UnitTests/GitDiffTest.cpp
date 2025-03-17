@@ -80,12 +80,30 @@ static void CheckReadOnly(const CString& path)
 class GitDiffFixture : public CBasicGitFixture
 {
 protected:
+	virtual GIT_HASH_TYPE GetHashType() const
+	{
+		return GIT_HASH_TYPE::GIT_HASH_SHA1;
+	}
+
+	CString GetInitCommand() const
+	{
+		return GetHashType() == GIT_HASH_TYPE::GIT_HASH_SHA256
+			? L"git.exe init -q --object-format=sha256"
+			: L"git.exe init -q --object-format=sha1";
+	}
+
+	void TestTwoCommits();
+	void TestWorkingCopyBothDirections();
+	void TestDiffNullCommittedAndWorkingCopy();
+	void TestDiffCommitOverloads();
+	void TestSubmoduleChangeTypes();
+
 	RecordingDiffUI ui;
 	CGitHash oldHash, newHash;
 	void SetUp() override
 	{
 		ASSERT_NO_FATAL_FAILURE(CBasicGitFixture::SetUp());
-		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q");
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, GetInitCommand());
 		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config core.autocrlf false");
 		ASSERT_NO_FATAL_FAILURE(Write(L"file.txt", "old"));
 		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add file.txt");
@@ -131,14 +149,24 @@ protected:
 	}
 };
 
+class GitDiffSHA256Fixture : public GitDiffFixture
+{
+protected:
+	GIT_HASH_TYPE GetHashType() const override
+	{
+		return GIT_HASH_TYPE::GIT_HASH_SHA256;
+	}
+};
+
 INSTANTIATE_TEST_SUITE_P(GitDiff, GitDiffFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(GitDiff, GitDiffSHA256Fixture, testing::Values(LIBGIT2), GitBackendName);
 
 TEST(GitDiff, DefaultUIIsForbidden)
 {
 	EXPECT_THROW(GetDefaultGitDiffUI(), std::logic_error);
 }
 
-TEST_P(GitDiffFixture, TwoCommits)
+void GitDiffFixture::TestTwoCommits()
 {
 	CTGitPath path(L"file.txt");
 	ASSERT_EXPECTED_OK(Diff(path, path, L"HEAD", L"HEAD~1"));
@@ -152,6 +180,16 @@ TEST_P(GitDiffFixture, TwoCommits)
 	EXPECT_STREQ(g_Git.CombinePath(path), r.newFile.path);
 	CheckReadOnly(r.oldFile.filename);
 	CheckReadOnly(r.newFile.filename);
+}
+
+TEST_P(GitDiffFixture, TwoCommits)
+{
+	TestTwoCommits();
+}
+
+TEST_P(GitDiffSHA256Fixture, TwoCommits)
+{
+	TestTwoCommits();
 }
 
 TEST_P(GitDiffFixture, IdenticalCommits)
@@ -171,28 +209,38 @@ TEST_P(GitDiffFixture, AnnotatedTag)
 	CheckTitles(Title(L"file.txt", oldHash), Title(L"file.txt", newHash));
 }
 
-TEST_P(GitDiffFixture, WorkingCopyBothDirections)
+void GitDiffFixture::TestWorkingCopyBothDirections()
 {
 	ASSERT_NO_FATAL_FAILURE(Write(L"file.txt", "working"));
 	CTGitPath path(L"file.txt");
-	const auto wc = GitRev::GetWorkingCopyRef();
+	const auto wc = GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType());
 	ASSERT_EXPECTED_OK(Diff(path, path, wc, L"HEAD"));
-	CheckDiff("new", "working", newHash, CGitHash());
+	CheckDiff("new", "working", newHash, CGitHash(GetHashType()));
 	CheckTitles(Title(L"file.txt", newHash), L"file.txt: Working Tree");
 	ui.diffs.clear();
 	ASSERT_EXPECTED_OK(Diff(path, path, L"HEAD", wc));
-	CheckDiff("working", "new", CGitHash(), newHash);
+	CheckDiff("working", "new", CGitHash(GetHashType()), newHash);
 	CheckTitles(L"file.txt: Working Tree", Title(L"file.txt", newHash));
+}
+
+TEST_P(GitDiffFixture, WorkingCopyBothDirections)
+{
+	TestWorkingCopyBothDirections();
+}
+
+TEST_P(GitDiffSHA256Fixture, WorkingCopyBothDirections)
+{
+	TestWorkingCopyBothDirections();
 }
 
 TEST_P(GitDiffFixture, AbsoluteWorkingCopy)
 {
 	CTGitPath relative(L"file.txt"), absolute(m_Dir.GetTempDir() + L"\\file.txt");
-	ASSERT_EXPECTED_OK(Diff(absolute, relative, GitRev::GetWorkingCopyRef(), L"HEAD"));
+	ASSERT_EXPECTED_OK(Diff(absolute, relative, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), L"HEAD"));
 	ASSERT_NO_FATAL_FAILURE(CheckDiff("new", "new", newHash, CGitHash()));
 	CheckTitles(Title(L"file.txt", newHash), absolute.GetWinPathString());
 	ui.diffs.clear();
-	ASSERT_EXPECTED_OK(Diff(relative, absolute, L"HEAD", GitRev::GetWorkingCopyRef()));
+	ASSERT_EXPECTED_OK(Diff(relative, absolute, L"HEAD", GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType())));
 	ASSERT_NO_FATAL_FAILURE(CheckDiff("new", "new", CGitHash(), newHash));
 	CheckTitles(absolute.GetWinPathString(), Title(L"file.txt", newHash));
 }
@@ -250,7 +298,7 @@ TEST_P(GitDiffFixture, MissingCommittedFile)
 TEST_P(GitDiffFixture, MissingWorkingCopy)
 {
 	CTGitPath path(L"file.txt"), missing(L"missing.txt");
-	const auto wc = GitRev::GetWorkingCopyRef();
+	const auto wc = GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType());
 	ui.confirmMissing = true;
 	EXPECT_EXPECTED_OK(Diff(missing, path, wc, L"HEAD"));
 	EXPECT_EQ(1, ui.missingCalls);
@@ -268,7 +316,7 @@ TEST_P(GitDiffFixture, MissingWorkingCopy)
 	CheckTitles(Title(L"file.txt", newHash), ui.selected);
 }
 
-TEST_P(GitDiffFixture, DiffNullCommittedAndWorkingCopy)
+void GitDiffFixture::TestDiffNullCommittedAndWorkingCopy()
 {
 	CTGitPath path(L"file.txt");
 	for (const bool working : { false, true })
@@ -277,14 +325,24 @@ TEST_P(GitDiffFixture, DiffNullCommittedAndWorkingCopy)
 		{
 			SCOPED_TRACE("working=" + std::to_string(working) + ", add=" + std::to_string(add));
 			ui.diffs.clear();
-			const auto rev = working ? GitRev::GetWorkingCopyRef() : L"HEAD";
-			const auto hash = working ? CGitHash() : newHash;
+			const auto rev = working ? GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()) : L"HEAD";
+			const auto hash = working ? CGitHash(GetHashType()) : newHash;
 			ASSERT_EXPECTED_OK(CGitDiff::DiffNull(nullptr, &path, rev, add, 17, false, ui));
-			ASSERT_NO_FATAL_FAILURE(CheckDiff(add ? "" : "new", add ? "new" : "", add ? CGitHash() : hash, add ? hash : CGitHash()));
+			ASSERT_NO_FATAL_FAILURE(CheckDiff(add ? "" : "new", add ? "new" : "", add ? CGitHash(GetHashType()) : hash, add ? hash : CGitHash(GetHashType())));
 			EXPECT_EQ(17, ui.diffs.front().jumpToLine);
 			EXPECT_FALSE(ui.diffs.front().alternativeTool);
 		}
 	}
+}
+
+TEST_P(GitDiffFixture, DiffNullCommittedAndWorkingCopy)
+{
+	TestDiffNullCommittedAndWorkingCopy();
+}
+
+TEST_P(GitDiffSHA256Fixture, DiffNullCommittedAndWorkingCopy)
+{
+	TestDiffNullCommittedAndWorkingCopy();
 }
 
 TEST_P(GitDiffFixture, DiffNullErrors)
@@ -295,7 +353,7 @@ TEST_P(GitDiffFixture, DiffNullErrors)
 	EXPECT_TRUE(ui.diffs.empty());
 }
 
-TEST_P(GitDiffFixture, DiffCommitOverloads)
+void GitDiffFixture::TestDiffCommitOverloads()
 {
 	CTGitPath empty, file(L"file.txt");
 	ASSERT_TRUE(::CreateDirectory(m_Dir.GetTempDir() + L"\\folder", nullptr));
@@ -330,7 +388,17 @@ TEST_P(GitDiffFixture, DiffCommitOverloads)
 	}
 }
 
-TEST_P(GitDiffFixture, SubmoduleChangeTypes)
+TEST_P(GitDiffFixture, DiffCommitOverloads)
+{
+	TestDiffCommitOverloads();
+}
+
+TEST_P(GitDiffSHA256Fixture, DiffCommitOverloads)
+{
+	TestDiffCommitOverloads();
+}
+
+void GitDiffFixture::TestSubmoduleChangeTypes()
 {
 	// create unrelated commits with controlled committer dates.
 	CString tree;
@@ -363,7 +431,7 @@ TEST_P(GitDiffFixture, SubmoduleChangeTypes)
 
 		CString out;
 		ASSERT_GIT_RUN_OK(m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit-tree " + CGit::QuoteParameter(tree) + L" -m divergent" + std::to_wstring(i).c_str(), &out);
-		divergent[i] = CGitHash::FromHexStr(out.Trim());
+		divergent[i] = CGitHash::FromHexStr(out.Trim(), m_Git.GetCurrentRepoHashType());
 		ASSERT_FALSE(divergent[i].IsEmpty());
 
 		CString actualTime;
@@ -374,7 +442,7 @@ TEST_P(GitDiffFixture, SubmoduleChangeTypes)
 	ASSERT_NE(divergent[1], divergent[2]);
 
 	const CString missingHex(L'1', oldHash.ToString().GetLength());
-	const auto missing = CGitHash::FromHexStr(missingHex);
+	const auto missing = CGitHash::FromHexStr(missingHex, m_Git.GetCurrentRepoHashType());
 	ASSERT_FALSE(missing.IsEmpty());
 	CString missingOutput;
 	ASSERT_NE(0, m_Git.Run(L"git.exe cat-file -e " + missing.ToString(), nullptr, CP_UTF8));
@@ -409,6 +477,16 @@ TEST_P(GitDiffFixture, SubmoduleChangeTypes)
 	}
 }
 
+TEST_P(GitDiffFixture, SubmoduleChangeTypes)
+{
+	TestSubmoduleChangeTypes();
+}
+
+TEST_P(GitDiffSHA256Fixture, SubmoduleChangeTypes)
+{
+	TestSubmoduleChangeTypes();
+}
+
 TEST_P(GitDiffFixture, LaunchFailureIsNotAnError)
 {
 	ui.launchOK = false;
@@ -437,7 +515,7 @@ TEST_P(GitDiffFixture, DiffNullTitles)
 		{
 			SCOPED_TRACE("working=" + std::to_string(working) + ", add=" + std::to_string(add));
 			ui.diffs.clear();
-			const auto rev = working ? GitRev::GetWorkingCopyRef() : L"HEAD";
+			const auto rev = working ? GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()) : L"HEAD";
 			ASSERT_EXPECTED_OK(CGitDiff::DiffNull(nullptr, &path, rev, add, 0, false, ui));
 			ASSERT_EQ(1U, ui.diffs.size());
 			const auto& r = ui.diffs.front();
@@ -454,7 +532,7 @@ TEST_P(GitDiffFixture, DiffNullTitles)
 TEST_P(GitDiffFixture, TwoFilesFromWorkingCopy)
 {
 	CTGitPath path(L"file.txt");
-	const auto wc = GitRev::GetWorkingCopyRef();
+	const auto wc = GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType());
 	ASSERT_EXPECTED_OK(Diff(path, path, wc, wc));
 	ASSERT_EQ(1U, ui.diffs.size());
 	EXPECT_STREQ(L"file.txt: Working Tree", ui.diffs.front().oldFile.title);
@@ -488,6 +566,10 @@ TEST_P(GitDiffFixture, DiffCommitError)
 class GitDiffSubmoduleFixture : public GitDiffFixture
 {
 protected:
+	void TestCommittedSubmoduleAndRefresh();
+	void TestWorkingCopyAndDirty();
+	void TestSubmoduleNull();
+
 	CGitHash beforeAdd, afterAdd, afterUpdate, subOld, subNew;
 	CString subDir;
 	void SetUp() override
@@ -501,7 +583,8 @@ protected:
 		CGit sub;
 		sub.m_CurrentDir = subDir;
 		sub.m_IsUseGitDLL = false;
-		ASSERT_GIT_RUN_OK_EMPTY(sub, L"git.exe init -q");
+		// The superproject and its gitlinks must use the same object format.
+		ASSERT_GIT_RUN_OK_EMPTY(sub, GetInitCommand());
 		ASSERT_NO_FATAL_FAILURE(Write(L"sub\\data.txt", "one"));
 		ASSERT_GIT_RUN_OK_EMPTY(sub, L"git.exe add data.txt");
 		ASSERT_GIT_RUN_OK_EMPTY(sub, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -q -m one");
@@ -532,7 +615,18 @@ protected:
 };
 INSTANTIATE_TEST_SUITE_P(GitDiff, GitDiffSubmoduleFixture, testing::Values(LIBGIT2), GitBackendName);
 
-TEST_P(GitDiffSubmoduleFixture, CommittedSubmoduleAndRefresh)
+class GitDiffSubmoduleSHA256Fixture : public GitDiffSubmoduleFixture
+{
+protected:
+	GIT_HASH_TYPE GetHashType() const override
+	{
+		return GIT_HASH_TYPE::GIT_HASH_SHA256;
+	}
+};
+
+INSTANTIATE_TEST_SUITE_P(GitDiff, GitDiffSubmoduleSHA256Fixture, testing::Values(GIT_CLI), GitBackendName);
+
+void GitDiffSubmoduleFixture::TestCommittedSubmoduleAndRefresh()
 {
 	CTGitPath path(L"sub");
 	ASSERT_TRUE(path.IsDirectory());
@@ -546,44 +640,74 @@ TEST_P(GitDiffSubmoduleFixture, CommittedSubmoduleAndRefresh)
 	EXPECT_TRUE(ui.submodules.back().newOK);
 }
 
-TEST_P(GitDiffSubmoduleFixture, WorkingCopyAndDirty)
+TEST_P(GitDiffSubmoduleFixture, CommittedSubmoduleAndRefresh)
+{
+	TestCommittedSubmoduleAndRefresh();
+}
+
+TEST_P(GitDiffSubmoduleSHA256Fixture, CommittedSubmoduleAndRefresh)
+{
+	TestCommittedSubmoduleAndRefresh();
+}
+
+void GitDiffSubmoduleFixture::TestWorkingCopyAndDirty()
 {
 	CTGitPath path(L"sub");
-	ASSERT_EXPECTED_OK(Diff(path, path, GitRev::GetWorkingCopyRef(), afterAdd.ToString()));
+	ASSERT_EXPECTED_OK(Diff(path, path, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), afterAdd.ToString()));
 	CheckSubmodule(subOld, subNew, CGitDiff::ChangeType::FastForward, true, false);
 	ui.submodules.clear();
 	ASSERT_NO_FATAL_FAILURE(Write(L"sub\\data.txt", "dirty"));
-	ASSERT_EXPECTED_OK(Diff(path, path, GitRev::GetWorkingCopyRef(), afterUpdate.ToString()));
+	ASSERT_EXPECTED_OK(Diff(path, path, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), afterUpdate.ToString()));
 	CheckSubmodule(subNew, subNew, CGitDiff::ChangeType::Identical, true, true);
+}
+
+TEST_P(GitDiffSubmoduleFixture, WorkingCopyAndDirty)
+{
+	TestWorkingCopyAndDirty();
+}
+
+TEST_P(GitDiffSubmoduleSHA256Fixture, WorkingCopyAndDirty)
+{
+	TestWorkingCopyAndDirty();
 }
 
 TEST_P(GitDiffSubmoduleFixture, UnchangedSubmodule)
 {
 	CTGitPath path(L"sub");
-	EXPECT_EXPECTED_FAIL(Diff(path, path, GitRev::GetWorkingCopyRef(), afterUpdate.ToString()));
+	EXPECT_EXPECTED_FAIL(Diff(path, path, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), afterUpdate.ToString()));
 	EXPECT_EXPECTED_FAIL(Diff(path, path, afterUpdate.ToString(), afterUpdate.ToString()));
 	EXPECT_TRUE(ui.submodules.empty());
 }
 
-TEST_P(GitDiffSubmoduleFixture, SubmoduleNull)
+void GitDiffSubmoduleFixture::TestSubmoduleNull()
 {
 	CTGitPath path(L"sub");
 	using Type = CGitDiff::ChangeType;
 	ui.refreshes = 1;
 	ASSERT_EXPECTED_OK(CGitDiff::DiffNull(nullptr, &path, afterAdd.ToString(), true, 0, false, ui));
 	ASSERT_EQ(2U, ui.submodules.size());
-	CheckSubmodule({}, subOld, Type::NewSubmodule, false, false);
+	CheckSubmodule({ g_Git.GetCurrentRepoHashType() }, subOld, Type::NewSubmodule, false, false);
 	ui.submodules.clear();
 	path.m_Action = CTGitPath::LOGACTIONS_DELETED;
 	const auto deleted = CGitDiff::SubmoduleDiffNull(nullptr, &path, afterAdd, ui);
 	ASSERT_EXPECTED_OK(deleted);
 	EXPECT_FALSE(*deleted);
-	CheckSubmodule(subOld, {}, Type::DeleteSubmodule, false, false);
+	CheckSubmodule(subOld, { g_Git.GetCurrentRepoHashType() }, Type::DeleteSubmodule, false, false);
 	ui.submodules.clear();
 	path.m_Action = {};
 	ASSERT_NO_FATAL_FAILURE(Write(L"sub\\data.txt", "dirty"));
-	ASSERT_EXPECTED_OK(CGitDiff::SubmoduleDiffNull(nullptr, &path, CGitHash(), ui));
-	CheckSubmodule({}, subNew, Type::NewSubmodule, false, true);
+	ASSERT_EXPECTED_OK(CGitDiff::SubmoduleDiffNull(nullptr, &path, CGitHash(g_Git.GetCurrentRepoHashType()), ui));
+	CheckSubmodule({ g_Git.GetCurrentRepoHashType() }, subNew, Type::NewSubmodule, false, true);
+}
+
+TEST_P(GitDiffSubmoduleFixture, SubmoduleNull)
+{
+	TestSubmoduleNull();
+}
+
+TEST_P(GitDiffSubmoduleSHA256Fixture, SubmoduleNull)
+{
+	TestSubmoduleNull();
 }
 
 TEST_P(GitDiffSubmoduleFixture, MissingSubmoduleEntry)
@@ -604,7 +728,7 @@ TEST_P(GitDiffSubmoduleFixture, WorkingCopyMatchesHeadButNotIndex)
 		ui.updated.Empty();
 		ui.updateQuestions = 0;
 		ui.confirmUpdate = confirm;
-		EXPECT_EXPECTED_OK(Diff(path, path, GitRev::GetWorkingCopyRef(), afterUpdate.ToString()));
+		EXPECT_EXPECTED_OK(Diff(path, path, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), afterUpdate.ToString()));
 		EXPECT_EQ(1, ui.updateQuestions);
 		EXPECT_STREQ(confirm ? m_Git.m_CurrentDir : CString(), ui.updated);
 		EXPECT_TRUE(ui.submodules.empty());

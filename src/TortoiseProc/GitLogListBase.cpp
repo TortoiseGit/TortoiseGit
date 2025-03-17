@@ -50,6 +50,9 @@ CGitLogListBase::CGitLogListBase() : CHintCtrl<CResizableColumnsListCtrl<CListCt
 	// change the copy to BOLD (leave the rest of the font
 	// the same)
 
+	m_HeadHash = CGitHash{ g_Git.GetCurrentRepoHashType() };
+	m_highlight = CGitHash{ g_Git.GetCurrentRepoHashType() };
+
 	ResetWcRev(false);
 
 	const int cx = GetSystemMetrics(SM_CXSMICON);
@@ -2163,10 +2166,10 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 					{
 						CString head;
 						head.Format(L"HEAD~%d", FirstSelect - headindex);
-						CGitHash hashFirst;
+						CGitHash hashFirst{ g_Git.GetCurrentRepoHashType() };
 						int ret = g_Git.GetHash(hashFirst, head);
 						head.Format(L"HEAD~%d",LastSelect-headindex);
-						CGitHash hash;
+						CGitHash hash{ g_Git.GetCurrentRepoHashType() };
 						ret = ret || g_Git.GetHash(hash, head);
 						GitRevLoglist* pFirstEntry = m_arShownList.SafeGetAt(FirstSelect);
 						GitRevLoglist* pLastEntry = m_arShownList.SafeGetAt(LastSelect);
@@ -2943,7 +2946,7 @@ UINT CGitLogListBase::LogThread()
 				break;
 			}
 
-			CGitHash hash = CGitHash::FromRaw(commit.m_hash);
+			CGitHash hash = CGitHash::FromRaw(commit.m_oid.hash, commit.m_oid.algo);
 
 			GitRevLoglist* pRev = m_LogCache.GetCacheData(hash);
 			pRev->Parse(&commit, mailmap.get()); // better parse here than on GITLOG_END in LogDlg::OnLogListLoading for updating the DateSelectors
@@ -2951,7 +2954,7 @@ UINT CGitLogListBase::LogThread()
 			char* note = nullptr;
 			try
 			{
-				git_get_notes(commit.m_hash, &note);
+				git_get_notes(&commit.m_oid, &note);
 			}
 			catch (const char* msg)
 			{
@@ -3396,7 +3399,7 @@ LRESULT CGitLogListBase::OnScrollToRef(WPARAM wParam, LPARAM /*lParam*/)
 	const bool bShift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
 	CGitHash hash;
-	if (g_Git.GetHash(hash, *ref + L"^{}")) // add ^{} in order to get the correct SHA-1 (especially for signed tags)
+	if (g_Git.GetHash(hash, *ref + L"^{}")) // add ^{} in order to get the correct OID (especially for signed tags)
 		MessageBox(g_Git.GetGitLastErr(L"Could not get hash of ref \"" + *ref + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
 
 	if (hash.IsEmpty())
@@ -3461,7 +3464,7 @@ LRESULT CGitLogListBase::OnFindDialogMessage(WPARAM /*wParam*/, LPARAM /*lParam*
 
 		if(!str.IsEmpty())
 		{
-			if (g_Git.GetHash(hash, str + L"^{}")) // add ^{} in order to get the correct SHA-1 (especially for signed tags)
+			if (g_Git.GetHash(hash, str + L"^{}")) // add ^{} in order to get the correct OID (especially for signed tags)
 				MessageBox(g_Git.GetGitLastErr(L"Could not get hash of ref \"" + str + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
 		}
 
