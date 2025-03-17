@@ -89,7 +89,7 @@ void CGitBlameLogList::ContextMenuAction(int cmd, int /*FirstSelect*/, int /*Las
 				if (index > 0)
 					index -= 1;
 
-				CGitHash parentHash;
+				CGitHash parentHash;//
 				std::vector<CString> parentFilenames;
 				GetParentHash(pRev, index, parentHash, parentFilenames);
 				for (size_t i = 0; i < parentFilenames.size(); ++i)
@@ -110,7 +110,7 @@ void CGitBlameLogList::ContextMenuAction(int cmd, int /*FirstSelect*/, int /*Las
 				if (index > 0)
 					index -= 1;
 
-				CGitHash parentHash;
+				CGitHash parentHash;//
 				std::vector<CString> parentFilenames;
 				GetParentHash(pRev, index, parentHash, parentFilenames);
 				for (size_t i = 0; i < parentFilenames.size(); ++i)

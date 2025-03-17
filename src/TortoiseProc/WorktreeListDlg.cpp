@@ -319,7 +319,7 @@ int CWorktreeListDlg::FillListCtrlWithWorktreeList(CString& error)
 		// Can't get information about HEAD and so on because worktree checkout doesn't exist
 		else if (pruneable == 1)
 		{
-			WorktreeDetails worktreeDetails(list[i], worktreePath, CGitHash(), L"");
+			WorktreeDetails worktreeDetails(list[i], worktreePath, CGitHash(), L"");//
 			worktreeDetails.m_isBaseRepo = FALSE;
 			worktreeDetails.m_IsLocked = locked;
 			if (locked && reason)

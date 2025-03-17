@@ -996,8 +996,10 @@ int CTGitPathList::ParserFromLsFileSimple(const BYTE_VECTOR& out, unsigned int a
 }
 
 // similar code in CGit::ParseConflictHashesFromLsFile
-int CTGitPathList::ParserFromLsFile(const BYTE_VECTOR& out)
+int CTGitPathList::ParserFromLsFile(const BYTE_VECTOR& out, const GIT_HASH_TYPE hashType)
 {
+	const auto hashLength = 2 * CGitHash::HashLength(hashType);
+
 	size_t pos = 0;
 	const size_t end = out.size();
 	CTGitPath path;
@@ -1031,7 +1033,7 @@ int CTGitPathList::ParserFromLsFile(const BYTE_VECTOR& out)
 
 		++pos;
 		const size_t fileNameEnd = out.find(0, pos);
-		if (fileNameEnd == CGitByteArray::npos || fileNameEnd == pos || pos - lineStart != strlen("H 100644 ") + 2 * GIT_HASH_SIZE + strlen(" 0\t")) // <tag> <mode> <object> <stage>\t<file>
+		if (fileNameEnd == CGitByteArray::npos || fileNameEnd == pos || pos - lineStart != strlen("H 100644 ") + hashLength + strlen(" 0\t")) // <tag> <mode> <object> <stage>\t<file>
 			return -1;
 		CString pathstring = CUnicodeUtils::GetUnicode(std::string_view(&out[pos], fileNameEnd - pos));
 		// SetFromGit resets the path

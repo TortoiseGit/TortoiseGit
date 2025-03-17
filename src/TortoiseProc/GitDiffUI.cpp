@@ -64,7 +64,7 @@ public:
 	bool ShowSubmoduleDiff(HWND parent, const SubmoduleDiffRequest& r) override
 	{
 		CSubmoduleDiffDlg dlg(GetParentCWnd(parent));
-		dlg.SetDiff(r.path, r.workingCopy, r.oldHash, r.oldSubject, r.oldOK, r.newHash, r.newSubject, r.newOK, r.dirty, r.changeType);
+		dlg.SetDiff(r.path, r.workingCopy, r.oldHash, r.oldSubject, r.oldOK, r.newHash, r.newSubject, r.newOK, r.dirty, r.changeType);//
 		dlg.DoModal();
 		return dlg.IsRefresh();
 	}

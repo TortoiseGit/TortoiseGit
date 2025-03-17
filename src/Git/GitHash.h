@@ -21,14 +21,16 @@
 #define GIT_HASH_SHA1_SIZE 20
 #define GIT_HASH_SHA256_SIZE 32
 #define GIT_HASH_MAX_SIZE GIT_HASH_SHA256_SIZE
-#define GIT_HASH_SIZE GIT_HASH_SHA1_SIZE
 
 /* also see gitdll.c */
 static_assert(sizeof(git_oid::id) == GIT_HASH_MAX_SIZE, "hash size needs to be the same as in libgit2");
 
-#define GIT_REV_ZERO_C "0000000000000000000000000000000000000000"
-#define GIT_REV_ZERO _T(GIT_REV_ZERO_C)
-static_assert(sizeof(GIT_REV_ZERO_C) == 2 * GIT_HASH_SHA1_SIZE + 1);
+#define GIT_REV_SHA1_ZERO_C "0000000000000000000000000000000000000000"
+#define GIT_REV_SHA1_ZERO _T(GIT_REV_SHA1_ZERO_C)
+#define GIT_REV_SHA256_ZERO_C "0000000000000000000000000000000000000000000000000000000000000000"
+#define GIT_REV_SHA256_ZERO _T(GIT_REV_SHA256_ZERO_C)
+static_assert(sizeof(GIT_REV_SHA1_ZERO_C) == 2 * GIT_HASH_SHA1_SIZE + 1);
+static_assert(sizeof(GIT_REV_SHA256_ZERO_C) == 2 * GIT_HASH_SHA256_SIZE + 1);
 
 /** The type of object id. */
 enum class GIT_HASH_TYPE : unsigned char
@@ -56,13 +58,19 @@ private:
 
 public:
 	CGitHash() = default;
+	CGitHash(GIT_HASH_TYPE type)
+		: m_type(type)
+	{
+		ASSERT(type != GIT_HASH_TYPE::GIT_HASH_UNKNOWN);
+	}
 	CGitHash(const git_oid* oid)
 	{
+		ASSERT(oid);
 		static_assert(sizeof(CGitHash) == sizeof(git_oid), "must be equal");
 		static_assert(&(((CGitHash*)nullptr)->m_hash) == &(((git_oid*)nullptr)->id), "must be equal");
 		static_assert(&(((CGitHash*)nullptr)->m_type) == (void*)&(((git_oid*)nullptr)->type), "must be equal");
 		git_oid_cpy(reinterpret_cast<git_oid*>(this), oid);
-		ASSERT(m_type == GIT_HASH_TYPE::GIT_HASH_SHA1);
+		ASSERT(m_type != GIT_HASH_TYPE::GIT_HASH_UNKNOWN);
 	}
 	CGitHash(const git_oid& oid)
 		: CGitHash(&oid)
@@ -71,7 +79,7 @@ public:
 	CGitHash& operator = (const git_oid* oid)
 	{
 		git_oid_cpy(reinterpret_cast<git_oid*>(this), oid);
-		ASSERT(m_type == GIT_HASH_TYPE::GIT_HASH_SHA1);
+		ASSERT(m_type != GIT_HASH_TYPE::GIT_HASH_UNKNOWN);
 		return *this;
 	}
 	CGitHash& operator = (const git_oid& oid)
@@ -80,38 +88,56 @@ public:
 		return *this;
 	}
 
-#ifdef TGIT_TESTS_ONLY
-	static CGitHash FromHexStr(const wchar_t* str, bool* isHash = nullptr)
+	inline constexpr static size_t HashLength(GIT_HASH_TYPE type)
 	{
-		return FromHexStr(std::wstring_view(str), isHash);
+		if (type == GIT_HASH_TYPE::GIT_HASH_SHA1)
+			return GIT_HASH_SHA1_SIZE;
+		else if (type == GIT_HASH_TYPE::GIT_HASH_SHA256)
+			return GIT_HASH_SHA256_SIZE;
+
+		ASSERT(false);
+		return GIT_HASH_MAX_SIZE;
+	}
+
+private:
+	inline size_t HashLength() const
+	{
+		return HashLength(m_type);
+	}
+
+public:
+#ifdef TGIT_TESTS_ONLY
+	static CGitHash FromHexStr(const wchar_t* str, GIT_HASH_TYPE type, bool* isHash = nullptr)
+	{
+		return FromHexStr(std::wstring_view(str), type, isHash);
 	}
 #endif
-
 	template <typename T>
-	static CGitHash FromHexStr(const T& str, bool* isHash = nullptr)
+	static CGitHash FromHexStr(const T& str, GIT_HASH_TYPE type, bool* isHash = nullptr)
 	{
 		static_assert(std::is_assignable_v<T, const CString&> || std::is_assignable_v<T, const CStringA&> || std::is_assignable_v<T, const std::string_view&> || std::is_assignable_v<T, const std::wstring_view&>, "only applicable to 'const CString&', 'const CStringA&', 'std::string_view&' and 'std::string_view&'");
+		const size_t hashLength = HashLength(type);
 		if constexpr (!(std::is_assignable_v<T, const std::string_view&> || std::is_assignable_v<T, const std::wstring_view&>))
 		{
-			if (str.GetLength() != 2 * GIT_HASH_SIZE)
+			if (str.GetLength() != 2 * static_cast<int>(hashLength))
 			{
 				if (isHash)
 					*isHash = false;
-				return CGitHash();
+				return CGitHash{ type };
 			}
 		}
 		else
 		{
-			if (str.size() != 2 * GIT_HASH_SIZE)
+			if (str.size() != 2 * static_cast<size_t>(hashLength))
 			{
 				if (isHash)
 					*isHash = false;
-				return CGitHash();
+				return CGitHash{ type };
 			}
 		}
 
-		CGitHash hash;
-		for (int i = 0; i < GIT_HASH_SIZE; ++i)
+		CGitHash hash{ type };
+		for (int i = 0; i < static_cast<int>(hashLength); ++i)
 		{
 			unsigned char a = 0;
 			for (int j = 2 * i; j <= 2 * i + 1; ++j)
@@ -130,7 +156,7 @@ public:
 				{
 					if (isHash)
 						*isHash = false;
-					return CGitHash();
+					return CGitHash{ type };
 				}
 			}
 			hash.m_hash[i] = a;
@@ -141,29 +167,38 @@ public:
 	}
 
 	template<size_t Length>
-	static CGitHash FromRaw(const unsigned char(&raw)[Length])
+	static CGitHash FromRaw(const unsigned char(&raw)[Length], unsigned int type)
 	{
 		static_assert(Length >= GIT_HASH_SHA1_SIZE);
 		static_assert(Length <= GIT_HASH_MAX_SIZE);
-		CGitHash hash;
-		memcpy(hash.m_hash, raw, GIT_HASH_SIZE);
+		CGitHash hash{ static_cast<GIT_HASH_TYPE>(type) };
+		memcpy(hash.m_hash, raw, HashLength(static_cast<GIT_HASH_TYPE>(type)));
 		return hash;
 	}
 
 	void Empty()
 	{
-		memset(m_hash,0, GIT_HASH_SIZE);
+		memset(m_hash, 0, GIT_HASH_MAX_SIZE);
 	}
 	inline bool IsEmpty() const
 	{
-		static const unsigned char empty[GIT_HASH_SIZE]{};
-		return memcmp(m_hash, empty, GIT_HASH_SIZE) == 0;
+		const size_t hashLength = HashLength(m_type);
+		static const unsigned char empty[GIT_HASH_MAX_SIZE]{};
+		return memcmp(m_hash, empty, hashLength) == 0;
 	}
 
-	CString ToString(const int len = GIT_HASH_SIZE * 2) const
+	CString ToString() const
 	{
-		ASSERT(len >= 0 && len <= GIT_HASH_SIZE * 2);
-		if (len > GIT_HASH_SIZE * 2) // just a safeguard, should never happen
+		return ToString(2 * static_cast<int>(HashLength(m_type)));
+	}
+
+	CString ToString(const int len) const
+	{
+		ASSERT(m_type != GIT_HASH_TYPE::GIT_HASH_UNKNOWN);
+		const size_t hashLength = HashLength(m_type);
+
+		ASSERT(len >= 0 && static_cast<size_t>(len) <= hashLength * 2);
+		if (len > static_cast<int>(hashLength) * 2) // just a safeguard, should never happen
 			return ToString();
 
 		static constexpr std::wstring_view hex = L"0123456789abcdef";
@@ -195,30 +230,43 @@ public:
 		return m_hash;
 	}
 
+	int HashType() const
+	{
+		return static_cast<int>(m_type);
+	}
+
 	bool operator == (const CGitHash &hash) const
 	{
-		return memcmp(m_hash,hash.m_hash,GIT_HASH_SIZE) == 0;
+		ASSERT(m_type != GIT_HASH_TYPE::GIT_HASH_UNKNOWN);
+		ASSERT(hash.m_type == m_type);
+		return memcmp(m_hash, hash.m_hash, HashLength()) == 0 && hash.m_type == m_type; // TODO, use GIT_HASH_MAX_SIZE?
 	}
 
 	bool operator<(const CGitHash& other) const
 	{
-		return memcmp(m_hash, other.m_hash, GIT_HASH_SIZE) < 0;
+		ASSERT(m_type == other.m_type);
+		return memcmp(m_hash, other.m_hash, HashLength(m_type)) < 0; // TODO, use GIT_HASH_MAX_SIZE?
 	}
 
 	bool operator>(const CGitHash& other) const
 	{
-		return memcmp(m_hash, other.m_hash, GIT_HASH_SIZE) > 0;
+		ASSERT(m_type == other.m_type);
+		return memcmp(m_hash, other.m_hash, HashLength(m_type)) > 0; // TODO, use GIT_HASH_MAX_SIZE?
 	}
 
 	bool operator!=(const CGitHash& other) const
 	{
-		return memcmp(m_hash, other.m_hash, GIT_HASH_SIZE) != 0;
+		ASSERT(m_type != GIT_HASH_TYPE::GIT_HASH_UNKNOWN);
+		ASSERT(m_type == other.m_type);
+		return m_type != other.m_type || memcmp(m_hash, other.m_hash, HashLength(m_type)) != 0; // TODO, use GIT_HASH_MAX_SIZE?
 	}
 
 	bool MatchesPrefix(const CGitHash& hash, const size_t prefixLen) const
 	{
-		ASSERT(prefixLen <= GIT_HASH_SIZE * 2);
-		if (prefixLen > GIT_HASH_SIZE * 2) // just a safeguard, should never happen
+		ASSERT(m_type == hash.m_type);
+		const size_t hashLength = HashLength(m_type);
+		ASSERT(prefixLen <= 2 * hashLength);
+		if (prefixLen > 2 * hashLength) // just a safeguard, should never happen
 			return false;
 
 		const size_t fullBytes = prefixLen / 2;

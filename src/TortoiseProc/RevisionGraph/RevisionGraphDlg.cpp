@@ -546,7 +546,7 @@ LRESULT CRevisionGraphDlg::OnFindDialogMessage(WPARAM /*wParam*/, LPARAM /*lPara
 		CString str;
 		str = m_pFindDialog->GetFindString();
 
-		CGitHash hash;
+		CGitHash hash;//
 
 		if (!str.IsEmpty())
 		{

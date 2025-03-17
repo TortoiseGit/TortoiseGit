@@ -4405,7 +4405,7 @@ BEGIN
     IDS_LOG_FILTER_PATHS    "Paths"
     IDS_LOG_FILTER_AUTHORS  "Authors"
     IDS_LOG_FILTER_MESSAGES "Messages"
-    IDS_LOG_FILTER_REVS     "SHA-1"
+    IDS_LOG_FILTER_REVS     "OID"
     IDS_LOG_FILTER_REGEX    "Use regular expression"
 END
 
@@ -4736,7 +4736,7 @@ BEGIN
     IDS_HOOKTYPE_PREPUSH    "Pre-Push Hook"
     IDS_HOOKTYPE_POSTPUSH   "Post-Push Hook"
     IDS_DCOMMIT_STASH_POP   "Do you want to stash pop now?"
-    IDS_HASH                "SHA-1"
+    IDS_HASH                "OID"
     IDS_REF                 "Ref"
     IDS_ACTION              "Action"
     IDS_MESSAGE             "Message"

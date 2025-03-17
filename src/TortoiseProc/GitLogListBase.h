@@ -245,6 +245,7 @@ public:
 				pParent->SendMessage(LOGLIST_RESET_WCREV);
 		}
 		m_wcRev.Clear();
+		m_wcRev.m_CommitHash = CGitHash(g_Git.GetCurrentRepoHashType());
 		m_wcRev.GetSubject().LoadString(IDS_LOG_WORKINGDIRCHANGES);
 		m_wcRev.m_Mark = L'-';
 		m_wcRev.GetBody().LoadString(IDS_LOG_FETCHINGSTATUS);
@@ -473,7 +474,7 @@ public:
 	int					m_ShowMask = 0;
 	std::atomic<CGitHash>	m_lastSelectedHash;
 	SelectionHistory	m_selectionHistory;
-	CGitHash			m_highlight;
+	CGitHash			m_highlight;//
 	int					m_ShowRefMask = LOGLIST_SHOWALLREFS;
 
 protected:
@@ -707,7 +708,7 @@ protected:
 	CColors				m_Colors;
 
 	CString				m_CurrentBranch;
-	CGitHash			m_HeadHash;
+	CGitHash			m_HeadHash;//
 
 	DWORD				m_LineWidth = 0;
 	DWORD				m_NodeSize = 0;

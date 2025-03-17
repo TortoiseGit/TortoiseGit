@@ -79,7 +79,7 @@ private:
 
 private:
 	CTGitPathList				m_gitPaths;
-	CGitHash					m_revision;
+	CGitHash					m_revision;//
 	std::vector<CTGitPath>		m_allPaths;
 	int							m_iStripLength = 0;
 	long						m_cRefCount = 0;

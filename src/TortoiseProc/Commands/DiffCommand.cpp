@@ -82,8 +82,8 @@ bool DiffCommand::Execute()
 					{
 						CTGitPath oldPath(changedFiles[i].GetGitOldPathString());
 						if (parser.HasKey(L"unified"))
-							return CAppUtils::StartShowUnifiedDiff(nullptr, cmdLinePath, L"HEAD", cmdLinePath, GitRev::GetWorkingCopyRef(), bAlternativeTool);
-						const auto ret = CGitDiff::Diff(GetExplorerHWND(), &cmdLinePath, &oldPath, GitRev::GetWorkingCopyRef(), L"HEAD", false, parser.HasKey(L"unified") == TRUE, parser.GetLongVal(L"line"), bAlternativeTool);
+							return CAppUtils::StartShowUnifiedDiff(nullptr, cmdLinePath, L"HEAD", cmdLinePath, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), bAlternativeTool);
+						const auto ret = CGitDiff::Diff(GetExplorerHWND(), &cmdLinePath, &oldPath, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), L"HEAD", false, parser.HasKey(L"unified") == TRUE, parser.GetLongVal(L"line"), bAlternativeTool);
 						if (!ret)
 							::MessageBox(GetExplorerHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 						return ret.has_value();
@@ -94,19 +94,19 @@ bool DiffCommand::Execute()
 			if (parser.HasKey(L"unified"))
 			{
 				cmdLinePath.m_Action = cmdLinePath.LOGACTIONS_ADDED;
-				return !!CAppUtils::StartShowUnifiedDiff(nullptr, cmdLinePath, L"HEAD", cmdLinePath, GitRev::GetWorkingCopyRef(), bAlternativeTool);
+				return !!CAppUtils::StartShowUnifiedDiff(nullptr, cmdLinePath, L"HEAD", cmdLinePath, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), bAlternativeTool);
 			}
 
-			const auto ret = CGitDiff::DiffNull(GetExplorerHWND(), &cmdLinePath, GitRev::GetWorkingCopyRef(), true, parser.GetLongVal(L"line"), bAlternativeTool);
+			const auto ret = CGitDiff::DiffNull(GetExplorerHWND(), &cmdLinePath, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), true, parser.GetLongVal(L"line"), bAlternativeTool);
 			if (!ret)
 				::MessageBox(GetExplorerHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 			return ret.has_value();
 		}
 
 		if (parser.HasKey(L"unified"))
-			return CAppUtils::StartShowUnifiedDiff(nullptr, cmdLinePath, L"HEAD", cmdLinePath, GitRev::GetWorkingCopyRef(), bAlternativeTool);
+			return CAppUtils::StartShowUnifiedDiff(nullptr, cmdLinePath, L"HEAD", cmdLinePath, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), bAlternativeTool);
 
-		const auto ret = CGitDiff::Diff(GetExplorerHWND(), &cmdLinePath, &cmdLinePath, GitRev::GetWorkingCopyRef(), L"HEAD", false, parser.HasKey(L"unified") == TRUE, parser.GetLongVal(L"line"), bAlternativeTool);
+		const auto ret = CGitDiff::Diff(GetExplorerHWND(), &cmdLinePath, &cmdLinePath, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), L"HEAD", false, parser.HasKey(L"unified") == TRUE, parser.GetLongVal(L"line"), bAlternativeTool);
 		if (!ret)
 			::MessageBox(GetExplorerHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 		return ret.has_value();

@@ -95,7 +95,7 @@ TEST_P(GitIndexCBasicGitFixture, EmptyDir)
 }
 
 
-static void ReadAndCheckIndex(CGitIndexList& indexList, const CString& gitdir, unsigned int offset = 0)
+static void ReadAndCheckIndex(CGitIndexList& indexList, const CString& gitdir, const unsigned int offset = 0)
 {
 	EXPECT_EQ(0, indexList.ReadIndex(gitdir));
 	ASSERT_EQ(14 + offset, indexList.size());
@@ -342,7 +342,7 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadHashAndTree)
 	EXPECT_TRUE(headList3.CheckHeadUpdate());
 }
 
-TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadHashAndTreeDetached)
+TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadHashAndTreeDetached) // TODO
 {
 	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
 	CGitHeadFileList headList;
@@ -459,7 +459,7 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadHashAndTreePackedRefsUnborn
 	EXPECT_TRUE(headList1.GetHEADHash().IsEmpty());
 }
 
-TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadHashAndTreeInvalidRef)
+TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadHashAndTreeInvalidRef) // TODO
 {
 	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"ref: refs/remotes/origin/master"));
 	CGitHeadFileList headList;
@@ -554,13 +554,13 @@ TEST_P(CBasicGitWithMultiLinkedTestWithSubmoduleRepoFixture, ReadHeadHashAndTree
 	EXPECT_STREQ(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", linkedHeadList2.GetHEADHash().ToString());
 }
 
-TEST_P(GitIndexCBasicGitFixture, ReadHeadHashAndTree_SHA256)
+TEST_P(GitIndexCBasicGitFixture, ReadHeadHashAndTree_SHA256) // TODO
 {
 	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init --object-format=sha256");
 
 	CGitHeadFileList headList;
 	EXPECT_TRUE(headList.CheckHeadUpdate());
-	ASSERT_EQ(-1, headList.ReadHeadHashAndTree(m_Dir.GetTempDir(), false));
+	ASSERT_EQ(0, headList.ReadHeadHashAndTree(m_Dir.GetTempDir(), false));
 }
 
 TEST_P(GitIndexCBasicGitFixture, ReadHeadHashAndTree_Reftable_Unborn)
@@ -684,7 +684,7 @@ TEST(GitIndex, SearchInSortVector_IgnoreCase)
 	EXPECT_EQ(7U, SearchInSortVector(vector, L"tWo", 3, true));
 }
 
-static void CheckRangeInSortVector(bool ignoreCase)
+static void CheckRangeInSortVector(const bool ignoreCase)
 {
 	std::vector<CGitFileName> vector;
 

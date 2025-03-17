@@ -228,7 +228,7 @@ void CLogDlg::SetParams(const CTGitPath& orgPath, const CTGitPath& path, const C
 	m_path = path;
 	m_hightlightRevision = hightlightRevision;
 
-	if (range == GitRev::GetWorkingCopyRef())
+	if (range == GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()))
 		range = L"HEAD";
 
 	if (!(range.IsEmpty() || range == L"HEAD"))
@@ -444,7 +444,7 @@ BOOL CLogDlg::OnInitDialog()
 
 	// scroll to user selected or current revision
 	m_LogList.m_lastSelectedHash.store([&] {
-		CGitHash hashToSelect;
+		CGitHash hashToSelect;//
 		if (m_hightlightRevision.IsEmpty() || g_Git.GetHash(hashToSelect, m_hightlightRevision))
 		{
 			if (g_Git.GetHash(hashToSelect, L"HEAD"))
@@ -649,16 +649,17 @@ void CLogDlg::EnableOKButton()
 
 bool LookLikeGitHash(const CString& msg, int &pos)
 {
-	static int shortHashLength = std::min(GIT_HASH_SIZE * 2, std::max(3, static_cast<int>(CRegDWORD(L"Software\\TortoiseGit\\ShortHashLengthForHyperLinkInLogMessage", g_Git.GetShortHASHLength()))));
+	const int hashLength = 2 * static_cast<int>(CGitHash::HashLength(g_Git.GetCurrentRepoHashType()));
+	static int shortHashLength = std::min(hashLength, std::max(3, static_cast<int>(CRegDWORD(L"Software\\TortoiseGit\\ShortHashLengthForHyperLinkInLogMessage", g_Git.GetShortHASHLength()))));
 	int c = 0;
 	for (; pos < msg.GetLength(); ++pos)
 	{
 		if (msg[pos] >= '0' && msg[pos] <= '9' || msg[pos] >= 'a' && msg[pos] <= 'f')
 			c++;
 		else
-			return c >= shortHashLength && c <= GIT_HASH_SIZE * 2 && msg[pos] != '@';
+			return c >= shortHashLength && c <= hashLength && msg[pos] != '@';
 	}
-	return c >= shortHashLength && c <= GIT_HASH_SIZE * 2;
+	return c >= shortHashLength && c <= hashLength;
 }
 
 std::vector<CHARRANGE> FindGitHashPositions(const CString& msg, int offset)
@@ -1203,7 +1204,7 @@ void CLogDlg::GoForwardAndSelect()
 void CLogDlg::GoBackForward(bool select, bool bForward)
 {
 	m_LogList.m_highlight.Empty();
-	CGitHash gotoHash;
+	CGitHash gotoHash;//
 	if (bForward ? m_LogList.m_selectionHistory.GoForward(gotoHash) : m_LogList.m_selectionHistory.GoBack(gotoHash))
 	{
 		int i;
@@ -1211,7 +1212,7 @@ void CLogDlg::GoBackForward(bool select, bool bForward)
 		{
 			GitRev* rev = m_LogList.m_arShownList.SafeGetAt(i);
 			if (!rev) continue;
-			if (rev->m_CommitHash == gotoHash)
+			if (rev->m_CommitHash == gotoHash) // TODO
 			{
 				m_LogList.EnsureVisible(i, FALSE);
 				if (select)
@@ -1379,7 +1380,7 @@ void CLogDlg::OnContextMenu(CWnd* pWnd, CPoint point)
 		if (!curBranch.value_or(L"").IsEmpty())
 			head.AppendFormat(L" -> \"%s\"", static_cast<LPCWSTR>(*curBranch));
 		popup.AppendMenuIcon(++cnt, head);
-		CGitHash fetchHead;
+		CGitHash fetchHead;//
 		g_Git.GetHash(fetchHead, g_Git.FixBranchName(L"FETCH_HEAD"));
 		popup.AppendMenuIcon(++cnt, L"FETCH_HEAD");
 		popup.EnableMenuItem(cnt, fetchHead.IsEmpty());
@@ -1732,9 +1733,10 @@ void CLogDlg::OnPasteGitHash()
 void CLogDlg::JumpToGitHash(CString hash)
 {
 	const int prefixLen = hash.GetLength();
-	while (hash.GetLength() < 2 * GIT_HASH_SIZE)
+	const int hashLength = 2 * static_cast<int>(CGitHash::HashLength(g_Git.GetCurrentRepoHashType()));
+	while (hash.GetLength() < hashLength)
 		hash += L'0';
-	CGitHash prefixHash = CGitHash::FromHexStr(hash);
+	CGitHash prefixHash = CGitHash::FromHexStr(hash, g_Git.GetCurrentRepoHashType());
 	// start searching downwards, because it's unlikely that a hash is a forward reference
 	const int currentPos = m_LogList.GetSelectionMark();
 	const int cnt = static_cast<int>(m_LogList.m_arShownList.size());
@@ -1912,7 +1914,7 @@ void CLogDlg::OnLvnItemchangedLoglist(NMHDR *pNMHDR, LRESULT *pResult)
 	}
 	else
 	{
-		m_LogList.m_lastSelectedHash.store(CGitHash());
+		m_LogList.m_lastSelectedHash.store(CGitHash());//
 		FillLogMessageCtrl();
 		UpdateData(FALSE);
 	}
@@ -2575,7 +2577,7 @@ void CLogDlg::OnBnClickedJumpUp()
 	}
 
 	CString strValue;
-	CGitHash hashValue;
+	CGitHash hashValue;//
 	int index = -1;
 	POSITION pos = m_LogList.GetFirstSelectedItemPosition();
 	if (pos)
@@ -2894,7 +2896,7 @@ void CLogDlg::OnBnClickedHidepaths()
 
 void CLogDlg::UpdateLogInfoLabel()
 {
-	CGitHash rev1 ;
+	CGitHash rev1 ;//
 	CGitHash rev2 ;
 	long selectedrevs = 0;
 	long selectedfiles = 0;

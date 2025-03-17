@@ -939,7 +939,7 @@ void CCommitDlg::OnOK()
 
 				ATL::CComBSTR logMessage(m_sLogMessage);
 
-				CGitHash hash;
+				CGitHash hash;//
 				if (g_Git.GetHash(hash, L"HEAD"))
 					MessageBox(g_Git.GetGitLastErr(L"Could not get HEAD hash after committing."), L"TortoiseGit", MB_ICONERROR);
 				LONG version = g_Git.Hash2int(hash);
@@ -1158,7 +1158,9 @@ void CCommitDlg::PrepareIndexForCommitWithoutStagingSupport(int nListItems, bool
 			}
 
 			CAutoIndex indexOld;
-			if (!revHash.IsEmpty() && (git_index_new(indexOld.GetPointer()) || git_index_read_tree(indexOld, tree)))
+			git_index_options opts = GIT_INDEX_OPTIONS_INIT;
+			opts.oid_type = git_repository_oid_type(repository);
+			if (!revHash.IsEmpty() && (git_index_new_ext(indexOld.GetPointer(), &opts) || git_index_read_tree(indexOld, tree)))
 			{
 				CMessageBox::Show(GetSafeHwnd(), CGit::GetLibGit2LastErr(L"Could not read the tree into the index."), L"TortoiseGit", MB_OK | MB_ICONERROR);
 				break;
@@ -1497,7 +1499,7 @@ UINT CCommitDlg::StatusThread()
 			else
 				GetDlgItem(IDC_COMMIT_AMEND)->EnableWindow(!repoRoot.IsCherryPickActive());
 
-			CGitHash hash;
+			CGitHash hash;//
 			if (g_Git.GetHash(hash, L"HEAD"))
 			{
 				MessageBox(g_Git.GetGitLastErr(L"Could not get HEAD hash."), L"TortoiseGit", MB_ICONERROR);

@@ -161,7 +161,7 @@ static int GetFileStatus_int(const CString& gitdir, CGitRepoLists& repolists, co
 	ATLASSERT(repolists.pIndex);
 	ATLASSERT(!status.assumeValid && !status.skipWorktree);
 
-	CGitHash hash;
+	CGitHash hash;//
 	if (repolists.pIndex->GetFileStatus(gitdir, path, status, &hash))
 	{
 		// an error occurred in GetFileStatus

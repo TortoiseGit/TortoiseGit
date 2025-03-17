@@ -336,7 +336,7 @@ TEST(libgit, CommitWithTwoAuthors)
 	ASSERT_GIT_RUN_OK(g_Git, L"git.exe hash-object -t commit -w --literally commit.txt", &hash);
 
 	GitRev rev;
-	ASSERT_EQ(0, rev.GetCommitFromHash(CGitHash::FromHexStr(hash.Trim())));
+	ASSERT_EQ(0, rev.GetCommitFromHash(CGitHash::FromHexStr(hash.Trim(), g_Git.GetCurrentRepoHashType())));
 	EXPECT_STREQ(L"A", rev.GetAuthorName());
 	EXPECT_STREQ(L"a@example.com", rev.GetAuthorEmail());
 	EXPECT_EQ(900799070, rev.GetAuthorDate().GetTime());

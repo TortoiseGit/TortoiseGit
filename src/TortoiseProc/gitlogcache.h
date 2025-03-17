@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2008-2013, 2015-2017, 2020, 2023, 2026 - TortoiseGit
+// Copyright (C) 2008-2013, 2015-2017, 2020, 2023, 2025-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -34,11 +34,12 @@ struct SLogCacheIndexHeader
 	DWORD m_Version;
 	DWORD m_ItemCount;
 	DWORD m_DiffPercentage;
+	// TODO: algo
 };
 
 struct SLogCacheIndexItem
 {
-	CGitHash  m_Hash;
+	CGitHash m_oid; // TODO: short/long version?!
 	ULONGLONG m_Offset;
 };
 
@@ -52,7 +53,6 @@ struct SLogCacheRevFileHeader
 {
 	DWORD m_Magic;
 	DWORD m_Action;
-	DWORD m_Stage; // TODO: unused, can be removed
 	DWORD m_ParentNo;
 	DWORD m_Add;
 	DWORD m_Del;

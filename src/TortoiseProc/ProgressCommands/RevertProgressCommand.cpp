@@ -210,7 +210,7 @@ bool RevertProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, i
 						pathString = path.GetGitOldPathString();
 
 					CString sCmd;
-					sCmd.Format(L"/command:diff /submodule /startrev:%s /endrev:%s /path:%s", static_cast<LPCWSTR>(CCmdLineParser::EscapeValue(m_sRevertToRevision)), GitRev::GetWorkingCopyRef(), static_cast<LPCWSTR>(CCmdLineParser::EscapeValue(pathString)));
+					sCmd.Format(L"/command:diff /submodule /startrev:%s /endrev:%s /path:%s", static_cast<LPCWSTR>(CCmdLineParser::EscapeValue(m_sRevertToRevision)), GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), static_cast<LPCWSTR>(CCmdLineParser::EscapeValue(pathString)));
 					CCommonAppUtils::RunTortoiseGitProc(sCmd);
 				}
 			});
