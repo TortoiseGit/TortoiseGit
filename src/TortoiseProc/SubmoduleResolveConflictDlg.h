@@ -56,13 +56,13 @@ protected:
 	CString m_sBaseTitle;
 	CString m_sMineTitle;
 	CString m_sTheirsTitle;
-	CGitHash m_sBaseHash;
+	CGitHash m_sBaseHash;//
 	CString	m_sBaseSubject;
 	bool	m_bBaseOK;
-	CGitHash m_sMineHash;
+	CGitHash m_sMineHash;//
 	CString	m_sMineSubject;
 	bool	m_bMineOK;
-	CGitHash m_sTheirsHash;
+	CGitHash m_sTheirsHash;//
 	CString	m_sTheirsSubject;
 	bool	m_bTheirsOK;
 	CGitDiff::ChangeType m_nChangeTypeMine;

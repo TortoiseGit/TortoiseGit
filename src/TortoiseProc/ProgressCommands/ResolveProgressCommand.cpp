@@ -97,7 +97,7 @@ bool ResolveProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, 
 	for (auto& path : m_targetPathList)
 	{
 		bool baseIsFile = true, localIsFile = true, remoteIsFile = true;
-		CGitHash baseHash, localHash, remoteHash;
+		CGitHash baseHash, localHash, remoteHash;//
 		if (!gitIndex)
 		{
 			CString cmd;

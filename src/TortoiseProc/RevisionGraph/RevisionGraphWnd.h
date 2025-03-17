@@ -101,7 +101,7 @@ public:
 	CLogDataVector		m_logEntries;
 	MAP_HASH_NAME		m_HashMap;
 	CString				m_CurrentBranch;
-	CGitHash			m_HeadHash;
+	CGitHash			m_HeadHash;//
 	CGit::SubmoduleInfo	m_submoduleInfo;
 
 	BOOL		m_bCurrentBranch;

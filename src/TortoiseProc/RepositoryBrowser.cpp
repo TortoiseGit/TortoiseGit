@@ -795,7 +795,7 @@ void CRepositoryBrowser::ShowContextMenu(CPoint point, TShadowFilesTreeList &sel
 				diffWith = m_sMarkForDiffVersion.ToString();
 			else
 			{
-				PathCompactPathEx(CStrBuf(diffWith, 2 * GIT_HASH_SIZE), m_sMarkForDiffFilename, 2 * GIT_HASH_SIZE, 0);
+				PathCompactPathEx(CStrBuf(diffWith, 40), m_sMarkForDiffFilename, 40, 0);
 				if (!m_sMarkForDiffVersion.IsEmpty() || PathIsRelative(m_sMarkForDiffFilename))
 					diffWith += L':' + m_sMarkForDiffVersion.ToString(g_Git.GetShortHASHLength());
 			}
@@ -852,7 +852,7 @@ void CRepositoryBrowser::ShowContextMenu(CPoint point, TShadowFilesTreeList &sel
 	case eCmd_CompareWC:
 		{
 			CTGitPath file(selectedLeafs.at(0)->GetFullName());
-			if (const auto ret = CGitDiff::Diff(GetSafeHwnd(), &file, &file, GitRev::GetWorkingCopyRef(), m_sRevision); !ret)
+			if (const auto ret = CGitDiff::Diff(GetSafeHwnd(), &file, &file, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), m_sRevision); !ret)
 				MessageBox(ret.error(), L"TortoiseGit", MB_ICONERROR);
 		}
 		break;
@@ -894,7 +894,7 @@ void CRepositoryBrowser::ShowContextMenu(CPoint point, TShadowFilesTreeList &sel
 		if (g_Git.GetHash(m_sMarkForDiffVersion, m_sRevision + L"^{}")) // add ^{} in order to dereference signed tags
 		{
 			m_sMarkForDiffFilename.Empty();
-			MessageBox(g_Git.GetGitLastErr(L"Could not get SHA-1 for \"" + m_sRevision + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
+			MessageBox(g_Git.GetGitLastErr(L"Could not get OID for \"" + m_sRevision + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
 		}
 		break;
 	case eCmd_PrepareDiff_Compare:
@@ -906,7 +906,7 @@ void CRepositoryBrowser::ShowContextMenu(CPoint point, TShadowFilesTreeList &sel
 			CGitHash currentHash;
 			if (g_Git.GetHash(currentHash, m_sRevision + L"^{}")) // add ^{} in order to dereference signed tags
 			{
-				MessageBox(g_Git.GetGitLastErr(L"Could not get SHA-1 for \"" + m_sRevision + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
+				MessageBox(g_Git.GetGitLastErr(L"Could not get OID for \"" + m_sRevision + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
 				return;
 			}
 			if (const auto ret = CGitDiff::Diff(GetSafeHwnd(), &selectedFile, &savedFile, currentHash.ToString(), m_sMarkForDiffVersion.ToString()); !ret)

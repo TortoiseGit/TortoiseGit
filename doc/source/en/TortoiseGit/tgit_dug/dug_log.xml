@@ -352,7 +352,7 @@
 					</listitem>
 				</varlistentry>
 				<varlistentry>
-					<term>Copy SHA-1 to clipboard</term>
+					<term>Copy OID to clipboard</term>
 					<listitem>
 						<para>
 							Copy the commit hash of the selected revision to the clipboard.
@@ -477,7 +477,7 @@
 					</listitem>
 				</varlistentry>
 				<varlistentry>
-					<term>Copy SHA-1 to clipboard</term>
+					<term>Copy OID to clipboard</term>
 					<listitem>
 						<para>
 							Copy the commit hashes of the selected revisions to the clipboard, delimited by CRLF.

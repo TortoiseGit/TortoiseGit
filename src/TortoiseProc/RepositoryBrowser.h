@@ -37,7 +37,7 @@ public:
 	CShadowFilesTree() = default;
 
 	CString				m_sName;
-	CGitHash			m_hash;
+	CGitHash			m_hash;//
 	git_off_t			m_iSize = 0;
 	bool				m_bFolder = false;
 	bool				m_bLoaded = true;
@@ -171,7 +171,7 @@ private:
 
 	void					UpdateDiffWithFileFromReg();
 	CString					m_sMarkForDiffFilename;
-	CGitHash				m_sMarkForDiffVersion;
+	CGitHash				m_sMarkForDiffVersion;//
 
 	/// resizes the control so that the divider is at position 'point'
 	void					HandleDividerMove(CPoint point, bool bDraw);

@@ -205,6 +205,12 @@ class CGit
 {
 private:
 	CString		gitLastErr;
+	void InitHashType();
+#ifdef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
+public:
+#endif
+	GIT_HASH_TYPE m_hashType = GIT_HASH_TYPE::GIT_HASH_UNKNOWN;
+
 protected:
 	GIT_DIFF m_GitDiff = nullptr;
 	GIT_DIFF m_GitSimpleListDiff = nullptr;
@@ -213,6 +219,13 @@ public:
 #endif
 	bool m_IsGitDllInited = false;
 public:
+	inline GIT_HASH_TYPE GetCurrentRepoHashType()
+	{
+		if (m_hashType == GIT_HASH_TYPE::GIT_HASH_UNKNOWN)
+			InitHashType();
+		return m_hashType;
+	}
+
 	CComAutoCriticalSection m_critGitDllSec;
 	bool	m_IsUseGitDLL;
 	bool	m_IsUseLibGit2;
@@ -251,6 +264,7 @@ public:
 #ifdef TGITCACHE
 		ATLASSERT("we should never get here");
 #endif
+		m_hashType = GIT_HASH_TYPE::GIT_HASH_UNKNOWN;
 		m_IsGitDllInited = false;
 		CheckAndInitDll();
 	}
@@ -340,7 +354,7 @@ public:
 	CString GetGitGlobalConfig() const;
 	CString GetGitGlobalXDGConfig(bool returnDirectory = false) const;
 	CString GetGitSystemConfig() const;
-	CAutoRepository GetGitRepository() const;
+	CAutoRepository GetGitRepository();
 	static CStringA GetGitPathStringA(const CString &path);
 	static CString ms_LastMsysGitDir;	// the last msysgitdir added to the path, blank if none
 	static CString ms_MsysGitRootDir;
@@ -575,7 +589,7 @@ public:
 	class SubmoduleInfo
 	{
 	public:
-		CGitHash superProjectHash;
+		CGitHash superProjectHash;//TODO
 		CGitHash mergeconflictMineHash;
 		CGitHash mergeconflictTheirsHash;
 		CString mineLabel;

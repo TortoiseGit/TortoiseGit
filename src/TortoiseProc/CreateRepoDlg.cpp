@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2010-2014, 2016, 2024-2025 - TortoiseGit
+// Copyright (C) 2010-2014, 2016, 2024-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -42,7 +42,7 @@ CCreateRepoDlg::~CCreateRepoDlg()
 void CCreateRepoDlg::DoDataExchange(CDataExchange* pDX)
 {
 	CStandAloneDialog::DoDataExchange(pDX);
-
+	DDX_Check(pDX, IDC_CHECK_SHA256, m_bSHA256);
 	DDX_Check(pDX,IDC_CHECK_BARE, m_bBare);
 }
 
@@ -54,6 +54,7 @@ BOOL CCreateRepoDlg::OnInitDialog()
 	SetTheme(CTheme::Instance().IsDarkTheme());
 
 	AdjustControlSize(IDC_CHECK_BARE);
+	AdjustControlSize(IDC_CHECK_SHA256);
 
 	CAppUtils::SetWindowTitle(*this, m_folder);
 
@@ -68,7 +69,8 @@ BOOL CCreateRepoDlg::OnInitDialog()
 }
 
 BEGIN_MESSAGE_MAP(CCreateRepoDlg, CStandAloneDialog)
-	ON_BN_CLICKED(IDC_CHECK_BARE, &CCreateRepoDlg::OnBnClickedCheckBare)
+	ON_BN_CLICKED(IDC_CHECK_BARE, &CCreateRepoDlg::OnBnClickedCheck)
+	ON_BN_CLICKED(IDC_CHECK_SHA256, &CCreateRepoDlg::OnBnClickedCheck)
 	ON_BN_CLICKED(IDHELP, OnHelp)
 END_MESSAGE_MAP()
 
@@ -86,7 +88,7 @@ void CCreateRepoDlg::OnCancel()
 	CStandAloneDialog::OnCancel();
 }
 
-void CCreateRepoDlg::OnBnClickedCheckBare()
+void CCreateRepoDlg::OnBnClickedCheck()
 {
 	this->UpdateData();
 }

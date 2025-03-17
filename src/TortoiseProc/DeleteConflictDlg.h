@@ -47,7 +47,7 @@ protected:
 public:
 	CString m_LocalStatus;
 	CString m_RemoteStatus;
-	CGitHash m_LocalHash;
+	CGitHash m_LocalHash;//
 	CGitHash m_RemoteHash;
 	CString m_LocalRef;
 	CString m_RemoteRef;

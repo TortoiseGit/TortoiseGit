@@ -1309,7 +1309,7 @@ void CRevisionGraphWnd::OnContextMenu(CWnd* /*pWnd*/, CPoint point)
 		break;
 	case ID_COMPAREWT:
 		if (m_SelectedEntry1)
-			CompareRevs(CGitHash().ToString());
+			CompareRevs(CGitHash(g_Git.GetCurrentRepoHashType()).ToString());
 		break;
 	}
 }

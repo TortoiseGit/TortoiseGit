@@ -50,6 +50,8 @@ CGitLogListBase::CGitLogListBase() : CHintCtrl<CResizableColumnsListCtrl<CListCt
 	// change the copy to BOLD (leave the rest of the font
 	// the same)
 
+	m_highlight = CGitHash{ g_Git.GetCurrentRepoHashType() };
+
 	ResetWcRev(false);
 
 	const int cx = GetSystemMetrics(SM_CXSMICON);
@@ -1094,8 +1096,8 @@ void CGitLogListBase::OnNMCustomdrawLoglist(NMHDR *pNMHDR, LRESULT *pResult)
 					if (action & LOGACTIONS_REBASE_CURRENT)
 						hGdiObj = m_boldFont.GetSafeHandle();
 
-					const BOOL isHeadHash = data->m_CommitHash == m_HeadHash && m_bNoHightlightHead == FALSE;
-					const BOOL isHighlight = data->m_CommitHash == m_highlight && !m_highlight.IsEmpty();
+					const BOOL isHeadHash = data->m_CommitHash == m_HeadHash && m_bNoHightlightHead == FALSE; // TODO
+					const BOOL isHighlight = data->m_CommitHash == m_highlight && !m_highlight.IsEmpty(); // TODO
 					if (isHeadHash && isHighlight)
 						hGdiObj = m_boldItalicsFont.GetSafeHandle();
 					else if (isHeadHash)
@@ -1322,7 +1324,7 @@ void CGitLogListBase::OnNMCustomdrawLoglist(NMHDR *pNMHDR, LRESULT *pResult)
 					}
 
 					const auto fnAddSuperProjectHash = [&](const CGitHash& hash, const CString& label) {
-						if (hash.IsEmpty() || data->m_CommitHash != hash)
+						if (hash.IsEmpty() || data->m_CommitHash != hash) // TODO
 							return;
 
 						REFLABEL refLabel;
@@ -2163,7 +2165,7 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 					{
 						CString head;
 						head.Format(L"HEAD~%d", FirstSelect - headindex);
-						CGitHash hashFirst;
+						CGitHash hashFirst;//
 						int ret = g_Git.GetHash(hashFirst, head);
 						head.Format(L"HEAD~%d",LastSelect-headindex);
 						CGitHash hash;
@@ -2943,7 +2945,7 @@ UINT CGitLogListBase::LogThread()
 				break;
 			}
 
-			CGitHash hash = CGitHash::FromRaw(commit.m_hash);
+			CGitHash hash = CGitHash::FromRaw(commit.m_oid.hash, commit.m_oid.algo);
 
 			GitRevLoglist* pRev = m_LogCache.GetCacheData(hash);
 			pRev->Parse(&commit, mailmap.get()); // better parse here than on GITLOG_END in LogDlg::OnLogListLoading for updating the DateSelectors
@@ -2951,7 +2953,7 @@ UINT CGitLogListBase::LogThread()
 			char* note = nullptr;
 			try
 			{
-				git_get_notes(commit.m_hash, &note);
+				git_get_notes(&commit.m_oid, &note);
 			}
 			catch (const char* msg)
 			{
@@ -3191,7 +3193,7 @@ bool CGitLogListBase::ShouldShowRefsFilter(GitRevLoglist* pRev, const MAP_HASH_N
 		return false;
 
 	// Keep the head.
-	if (pRev->m_CommitHash == m_HeadHash)
+	if (pRev->m_CommitHash == m_HeadHash) // TODO
 		return true;
 
 	// Keep all refs.
@@ -3351,7 +3353,7 @@ int CGitLogListBase::GetHeadIndex()
 		GitRev* pRev = m_arShownList.SafeGetAt(i);
 		if(pRev)
 		{
-			if (pRev->m_CommitHash == m_HeadHash)
+			if (pRev->m_CommitHash == m_HeadHash) // TODO
 				return static_cast<int>(i);
 		}
 	}
@@ -3395,8 +3397,8 @@ LRESULT CGitLogListBase::OnScrollToRef(WPARAM wParam, LPARAM /*lParam*/)
 
 	const bool bShift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
-	CGitHash hash;
-	if (g_Git.GetHash(hash, *ref + L"^{}")) // add ^{} in order to get the correct SHA-1 (especially for signed tags)
+	CGitHash hash;//
+	if (g_Git.GetHash(hash, *ref + L"^{}")) // add ^{} in order to get the correct OID (especially for signed tags)
 		MessageBox(g_Git.GetGitLastErr(L"Could not get hash of ref \"" + *ref + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
 
 	if (hash.IsEmpty())
@@ -3457,11 +3459,11 @@ LRESULT CGitLogListBase::OnFindDialogMessage(WPARAM /*wParam*/, LPARAM /*lParam*
 		CString str;
 		str=m_pFindDialog->GetFindString();
 
-		CGitHash hash;
+		CGitHash hash;//
 
 		if(!str.IsEmpty())
 		{
-			if (g_Git.GetHash(hash, str + L"^{}")) // add ^{} in order to get the correct SHA-1 (especially for signed tags)
+			if (g_Git.GetHash(hash, str + L"^{}")) // add ^{} in order to get the correct OID (especially for signed tags)
 				MessageBox(g_Git.GetGitLastErr(L"Could not get hash of ref \"" + str + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
 		}
 

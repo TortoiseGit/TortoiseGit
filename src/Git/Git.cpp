@@ -1294,9 +1294,23 @@ int CGit::RunLogFile(const CString& cmd, const CString& filename, CString* stdEr
 	return exitcode;
 }
 
-CAutoRepository CGit::GetGitRepository() const
+inline static GIT_HASH_TYPE GetRepository_oid_Type(git_repository* repo)
 {
-	return CAutoRepository(GetGitPathStringA(m_CurrentDir));
+	git_oid_t oid_type = git_repository_oid_type(repo);
+	if (oid_type == GIT_OID_SHA1)
+		return GIT_HASH_TYPE::GIT_HASH_SHA1;
+	if (oid_type == GIT_OID_SHA256)
+		return GIT_HASH_TYPE::GIT_HASH_SHA256;
+	ASSERT(false);
+	return GIT_HASH_TYPE::GIT_HASH_SHA1;
+}
+
+CAutoRepository CGit::GetGitRepository()
+{
+	auto repo = CAutoRepository(GetGitPathStringA(m_CurrentDir));
+	if (repo)
+		m_hashType = GetRepository_oid_Type(repo);
+	return repo;
 }
 
 int CGit::GetHash(git_repository * repo, CGitHash &hash, const CString& friendname, bool skipFastCheck /* = false */)
@@ -1307,7 +1321,7 @@ int CGit::GetHash(git_repository * repo, CGitHash &hash, const CString& friendna
 	if (!skipFastCheck)
 	{
 		bool isHash = false;
-		hash = CGitHash::FromHexStr(friendname, &isHash);
+		hash = CGitHash::FromHexStr(friendname, GetRepository_oid_Type(repo), &isHash);
 		if (isHash)
 			return 0;
 	}
@@ -1334,11 +1348,26 @@ int CGit::GetHash(git_repository * repo, CGitHash &hash, const CString& friendna
 	return 0;
 }
 
+void CGit::InitHashType()
+{
+	CString objectFormat = GetConfigValue(L"extensions.objectformat", L"sha1");
+	if (objectFormat == L"sha256")
+		m_hashType = GIT_HASH_TYPE::GIT_HASH_SHA256;
+	else if (objectFormat == L"sha1")
+		m_hashType = GIT_HASH_TYPE::GIT_HASH_SHA1;
+	else
+	{
+		m_hashType = GIT_HASH_TYPE::GIT_HASH_SHA1;
+		ASSERT(false);
+	}
+}
+
 int CGit::GetHash(CGitHash &hash, const CString& friendname)
 {
 	// no need to look up a ref if it's already an OID
+	const auto hashType = GetCurrentRepoHashType();
 	bool hashOk = false;
-	hash = CGitHash::FromHexStr(friendname, &hashOk);
+	hash = CGitHash::FromHexStr(friendname, hashType, &hashOk);
 	if (hashOk)
 		return 0;
 
@@ -1372,7 +1401,7 @@ int CGit::GetHash(CGitHash &hash, const CString& friendname)
 		}
 		gitLastErr.Empty();
 		const int ret = Run(cmd, &gitLastErr, nullptr, CP_UTF8);
-		hash = CGitHash::FromHexStr(gitLastErr.Trim());
+		hash = CGitHash::FromHexStr(gitLastErr.Trim(), hashType);
 		if (ret == 0)
 			gitLastErr.Empty();
 		else if (ret == 1 && friendname == L"HEAD") // unborn branch
@@ -1392,7 +1421,7 @@ int CGit::GetInitAddList(CTGitPathList& outputlist, bool getStagingStatus)
 	if (Run(L"git.exe ls-files -s -t -z", &cmdout))
 		return -1;
 
-	if (outputlist.ParserFromLsFile(cmdout))
+	if (outputlist.ParserFromLsFile(cmdout, GetCurrentRepoHashType()))
 		return -1;
 	for(int i = 0; i < outputlist.GetCount(); ++i)
 		const_cast<CTGitPath&>(outputlist[i]).m_Action = CTGitPath::LOGACTIONS_ADDED;
@@ -1473,11 +1502,12 @@ int CGit::GetCommitDiffList(const CString& rev1, const CString& rev2, CTGitPathL
 	if (ignoreBlankLines)
 		ignore += L" --ignore-blank-lines";
 
+	const auto workingCopyRef = GitRev::GetWorkingCopyRef(GetCurrentRepoHashType());
 	try
 	{
-		if (rev1 == GitRev::GetWorkingCopyRef() || rev2 == GitRev::GetWorkingCopyRef())
+		if (rev1 == workingCopyRef || rev2 == workingCopyRef)
 		{
-			if (rev1 == GitRev::GetWorkingCopyRef())
+			if (rev1 == workingCopyRef)
 				cmd.Format(L"git.exe diff -r --raw -C%d%% -M%d%% --numstat -z %s --end-of-options %s --", ms_iSimilarityIndexThreshold, ms_iSimilarityIndexThreshold, static_cast<LPCWSTR>(ignore), static_cast<LPCWSTR>(CGit::QuoteParameter(rev2)));
 			else
 				cmd.Format(L"git.exe diff -r -R --raw -C%d%% -M%d%% --numstat -z %s --end-of-options %s --", ms_iSimilarityIndexThreshold, ms_iSimilarityIndexThreshold, static_cast<LPCWSTR>(ignore), static_cast<LPCWSTR>(CGit::QuoteParameter(rev1)));
@@ -2100,12 +2130,14 @@ int CGit::GetRemoteRefs(const CString& remote, REF_VECTOR& list, bool includeTag
 	gitLastErr = cmd + L'\n';
 	CGit::s_limitGitExeOutput = true;
 	SCOPE_EXIT{ CGit::s_limitGitExeOutput = false; };
+	const GIT_HASH_TYPE hashType = GetCurrentRepoHashType();
+	const size_t hashLength = CGitHash::HashLength(hashType) * 2;
 	if (Run(
 		cmd, [&](const std::string_view origLineA) {
-			if (origLineA.size() <= GIT_HASH_SIZE * 2 + strlen("\t") || origLineA[GIT_HASH_SIZE * 2] != '\t') // OID, tab, refname
+			if (origLineA.size() <= hashLength + strlen("\t") || origLineA[hashLength] != '\t') // OID, tab, refname
 				return;
-			CGitHash hash = CGitHash::FromHexStr(origLineA.substr(0, GIT_HASH_SIZE * 2));
-			CString ref = CUnicodeUtils::GetUnicode(origLineA.substr(GIT_HASH_SIZE * 2 + strlen("\t")));
+			CGitHash hash = CGitHash::FromHexStr(origLineA.substr(0, hashLength), hashType);
+			CString ref = CUnicodeUtils::GetUnicode(origLineA.substr(hashLength + strlen("\t")));
 			CString shortname;
 			if (GetShortName(ref, shortname, L"refs/tags/"))
 			{
@@ -2216,12 +2248,14 @@ int CGit::GetRefList(STRING_VECTOR &list)
 		return 0;
 	}
 
+	const GIT_HASH_TYPE hashType = GetCurrentRepoHashType();
+	const size_t hashLength = CGitHash::HashLength(hashType) * 2;
 	gitLastErr.Empty();
 	const int ret = Run(L"git.exe show-ref -d", [&](const std::string_view lineA)
 	{
 		const size_t start = lineA.find(' ');
-		ASSERT(start == 2 * GIT_HASH_SIZE);
-		if (start != 2 * GIT_HASH_SIZE || start >= lineA.size())
+		ASSERT(start == hashLength);
+		if (start != hashLength || start >= lineA.size())
 			return;
 
 		CString name = CUnicodeUtils::GetUnicode(lineA.substr(start + 1));
@@ -2301,15 +2335,17 @@ int CGit::GetMapHashToFriendName(MAP_HASH_NAME &map)
 		return GetMapHashToFriendName(repo, map);
 	}
 
+	const GIT_HASH_TYPE hashType = GetCurrentRepoHashType();
+	const size_t hashLength = CGitHash::HashLength(hashType) * 2;
 	gitLastErr.Empty();
 	const int ret = Run(L"git.exe show-ref -d", [&](const std::string_view lineA)
 	{
 		const size_t start = lineA.find(' ');
-		ASSERT(start == 2 * GIT_HASH_SIZE);
-		if (start != 2 * GIT_HASH_SIZE || start >= lineA.size())
+		ASSERT(start == hashLength);
+		if (start != hashLength || start >= lineA.size())
 			return;
 
-		CGitHash hash = CGitHash::FromHexStr(lineA.substr(0, start));
+		CGitHash hash = CGitHash::FromHexStr(lineA.substr(0, start), hashType);
 		map[hash].push_back(CUnicodeUtils::GetUnicode(lineA.substr(start + 1)));
 	}, &gitLastErr);
 
@@ -2796,7 +2832,7 @@ bool CGit::IsFastForward(const CString &from, const CString &to, CGitHash * comm
 	gitLastErr.Empty();
 	if (Run(cmd, &base, &gitLastErr, CP_UTF8))
 		return false;
-	basehash = CGitHash::FromHexStr(base.Trim());
+	basehash = CGitHash::FromHexStr(base.Trim(), GetCurrentRepoHashType());
 
 	GetHash(hash, from);
 
@@ -3163,10 +3199,11 @@ void CGit::SetGit2CertificateCheckCertificate(void* callback)
 
 static CString GetUnifiedDiffCmd(const CTGitPath& path, const CString& rev1, const CString& rev2, bool bMerge, bool bCombine, int diffContext, bool bNoPrefix = false)
 {
+	const auto workingCopyRef = GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType());
 	CString cmd;
-	if (rev2 == GitRev::GetWorkingCopyRef())
+	if (rev2 == workingCopyRef)
 		cmd.Format(L"git.exe diff --stat%s -p --end-of-options %s --", bNoPrefix ? L" --no-prefix" : L"", static_cast<LPCWSTR>(CGit::QuoteParameter(rev1)));
-	else if (rev1 == GitRev::GetWorkingCopyRef())
+	else if (rev1 == workingCopyRef)
 		cmd.Format(L"git.exe diff -R --stat%s -p --end-of-options %s --", bNoPrefix ? L" --no-prefix" : L"", static_cast<LPCWSTR>(CGit::QuoteParameter(rev2)));
 	else
 	{
@@ -3269,15 +3306,16 @@ static int GetUnifiedDiffLibGit2(const CTGitPath& path, const CString& revOld, c
 	}
 	CAutoDiff diff;
 
-	if (revNew == GitRev::GetWorkingCopyRef() || revOld == GitRev::GetWorkingCopyRef())
+	const auto workingCopyRef = GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType());
+	if (revNew == workingCopyRef || revOld == workingCopyRef)
 	{
 		CAutoTree t1;
 		CAutoDiff diff2;
 
-		if (revNew != GitRev::GetWorkingCopyRef() && resolve_to_tree(repo, tree1, t1.GetPointer()))
+		if (revNew != workingCopyRef && resolve_to_tree(repo, tree1, t1.GetPointer()))
 			return -1;
 
-		if (revOld != GitRev::GetWorkingCopyRef() && resolve_to_tree(repo, tree2, t1.GetPointer()))
+		if (revOld != workingCopyRef && resolve_to_tree(repo, tree2, t1.GetPointer()))
 			return -1;
 
 		if (git_diff_tree_to_index(diff.GetPointer(), repo, t1, nullptr, &opts))
@@ -3660,7 +3698,7 @@ int CGit::GetWorkingTreeChanges(CTGitPathList& result, bool amend, const CTGitPa
 		Run(cmd, &cmdout);
 
 		CTGitPathList conflictlist;
-		conflictlist.ParserFromLsFile(cmdout);
+		conflictlist.ParserFromLsFile(cmdout, GetCurrentRepoHashType());
 		for (int j = 0; j < conflictlist.GetCount(); ++j)
 		{
 			auto existing = duplicateMap.find(conflictlist[j].GetGitPathString());
@@ -4025,6 +4063,8 @@ int CGit::ParseConflictHashesFromLsFile(const BYTE_VECTOR& out, CGitHash& baseHa
 	const size_t end = out.size();
 	if (end == 0)
 		return 1;
+
+	const auto hashType = g_Git.GetCurrentRepoHashType();
 	while (pos < end)
 	{
 		const size_t lineStart = pos;
@@ -4066,17 +4106,17 @@ int CGit::ParseConflictHashesFromLsFile(const BYTE_VECTOR& out, CGitHash& baseHa
 			return -1;
 		else if (stage == 1)
 		{
-			baseHash = CGitHash::FromHexStr(hash);
+			baseHash = CGitHash::FromHexStr(hash, hashType);
 			baseIsFile = mode != 160000;
 		}
 		else if (stage == 2)
 		{
-			mineHash = CGitHash::FromHexStr(hash);
+			mineHash = CGitHash::FromHexStr(hash, hashType);
 			mineIsFile = mode != 160000;
 		}
 		else if (stage == 3)
 		{
-			remoteHash = CGitHash::FromHexStr(hash);
+			remoteHash = CGitHash::FromHexStr(hash, hashType);
 			remoteIsFile = mode != 160000;
 		}
 

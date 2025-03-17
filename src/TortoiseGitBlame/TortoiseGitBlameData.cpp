@@ -25,6 +25,7 @@
 #include "LoglistUtils.h"
 #include "FileTextLines.h"
 #include "UnicodeUtils.h"
+#include "Git.h"
 #include "StringUtils.h"
 
 constexpr wchar_t WideCharSwap2(wchar_t nValue) noexcept
@@ -87,7 +88,17 @@ void CTortoiseGitBlameData::ParseBlameOutput(const BYTE_VECTOR& data, CGitHashMa
 	std::vector<CString>		authors;
 	std::vector<CString>		dates;
 
-	CGitHash hash;
+	const auto [hashType, hashLength] = []
+	{
+		CString objectFormat = g_Git.GetConfigValue(L"extensions.objectformat", L"sha1");
+		if (objectFormat == "sha256")
+			return std::tuple<GIT_HASH_TYPE, size_t>(GIT_HASH_TYPE::GIT_HASH_SHA256, static_cast<size_t>(2 * GIT_HASH_SHA256_SIZE));
+		else if (objectFormat != "sha1")
+			ASSERT(false);
+		return std::tuple<GIT_HASH_TYPE, size_t>(GIT_HASH_TYPE::GIT_HASH_SHA1, static_cast<size_t>(2 * GIT_HASH_SHA1_SIZE));
+	}();
+
+	CGitHash hash{ hashType };
 	int originalLineNumber = 0;
 	int numberOfSubsequentLines = 0;
 	CString filename;
@@ -114,11 +125,11 @@ void CTortoiseGitBlameData::ParseBlameOutput(const BYTE_VECTOR& data, CGitHashMa
 				if (expectHash)
 				{
 					expectHash = false;
-					if (lineEnd - lineBegin > 2 * GIT_HASH_SIZE)
+					if (lineEnd - lineBegin > hashLength)
 					{
-						hash = CGitHash::FromHexStr(std::string_view(&data[lineBegin], 2 * GIT_HASH_SIZE));
+						hash = CGitHash::FromHexStr(std::string_view(&data[lineBegin], hashLength), hashType);
 
-						size_t hashEnd = lineBegin + 2 * GIT_HASH_SIZE;
+						size_t hashEnd = lineBegin + hashLength;
 						size_t originalLineNumberBegin = hashEnd + 1;
 						size_t originalLineNumberEnd = data.find(' ', originalLineNumberBegin);
 						if (originalLineNumberEnd != BYTE_VECTOR::npos)

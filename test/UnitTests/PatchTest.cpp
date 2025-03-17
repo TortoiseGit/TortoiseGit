@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2018-2019, 2021-2022, 2026 - TortoiseGit
+// Copyright (C) 2018-2019, 2021-2022, 2025-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -119,7 +119,7 @@ TEST(CPatch, Parse_OldGitDiffPatch)
 	EXPECT_STREQ(L"d41e7c3", patch.GetRevision2(3));
 }
 
-TEST(CPatch, Parse_GitDiffPatch)
+TEST(CPatch, Parse_GitDiffPatch) // TODO
 {
 	CString resourceDir;
 	ASSERT_TRUE(GetResourcesDir(resourceDir));

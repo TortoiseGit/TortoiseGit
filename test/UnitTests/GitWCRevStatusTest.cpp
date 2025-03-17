@@ -21,6 +21,7 @@
 #include "RepositoryFixtures.h"
 #include "StringUtils.h"
 #include "status.h"
+#include "GitTestHashMapping.h"
 
 class GitWCRevStatusCBasicGitWithTestRepoFixture : public CBasicGitWithTestRepoFixture
 {
@@ -34,9 +35,16 @@ class GitWCRevStatusCBasicGitWithTestBareRepositoryFixture : public CBasicGitWit
 {
 };
 
+class GitWCRevStatusCBasicGitWithTestSHA256RepoFixture : public CBasicGitWithTestRepoFixture
+{
+public:
+	GitWCRevStatusCBasicGitWithTestSHA256RepoFixture() : CBasicGitWithTestRepoFixture(L"git-repo1.sha256") {};
+};
+
 INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithTestRepoFixture, testing::Values(LIBGIT2), GitBackendName);
 INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, testing::Values(LIBGIT2), GitBackendName);
 INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithTestBareRepositoryFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithTestSHA256RepoFixture, testing::Values(LIBGIT2), GitBackendName);
 
 TEST(GitWCRevStatus, NotExists)
 {
@@ -84,7 +92,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepo)
 	EXPECT_FALSE(GitStat.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat.HeadHashReadable);
 	EXPECT_STREQ("", GitStat.HeadAuthor.c_str());
 }
 
@@ -106,7 +114,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoFile)
 	EXPECT_FALSE(GitStat.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat.HeadHashReadable);
 	EXPECT_STREQ("", GitStat.HeadAuthor.c_str());
 
 	GitWCRev_t GitStat2;
@@ -122,7 +130,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoFile)
 	EXPECT_FALSE(GitStat2.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat2.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat2.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat2.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat2.HeadHashReadable);
 	EXPECT_STREQ("", GitStat2.HeadAuthor.c_str());
 }
 
@@ -153,7 +161,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoStagedFile)
 	EXPECT_FALSE(GitStat3.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat3.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat3.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat3.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat3.HeadHashReadable);
 	EXPECT_STREQ("", GitStat3.HeadAuthor.c_str());
 
 	GitWCRev_t GitStat4;
@@ -169,7 +177,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoStagedFile)
 	EXPECT_FALSE(GitStat4.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat4.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat4.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat4.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat4.HeadHashReadable);
 	EXPECT_STREQ("", GitStat4.HeadAuthor.c_str());
 }
 
@@ -190,7 +198,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoFolder)
 	EXPECT_FALSE(GitStat.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat.HeadHashReadable);
 	EXPECT_STREQ("", GitStat.HeadAuthor.c_str());
 
 	GitWCRev_t GitStat2;
@@ -206,7 +214,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoFolder)
 	EXPECT_FALSE(GitStat2.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat2.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat2.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat2.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat2.HeadHashReadable);
 	EXPECT_STREQ("", GitStat2.HeadAuthor.c_str());
 }
 
@@ -229,7 +237,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoFolderFile)
 	EXPECT_FALSE(GitStat.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat.HeadHashReadable);
 	EXPECT_STREQ("", GitStat.HeadAuthor.c_str());
 
 	GitWCRev_t GitStat2;
@@ -245,7 +253,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoFolderFile)
 	EXPECT_FALSE(GitStat2.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat2.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat2.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat2.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat2.HeadHashReadable);
 	EXPECT_STREQ("", GitStat2.HeadAuthor.c_str());
 
 	GitWCRev_t GitStat3;
@@ -261,7 +269,7 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoFolderFile)
 	EXPECT_FALSE(GitStat3.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat3.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat3.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat3.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat3.HeadHashReadable);
 	EXPECT_STREQ("", GitStat3.HeadAuthor.c_str());
 
 	CString folder2 = folder + L"2";
@@ -279,14 +287,16 @@ TEST_P(GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, EmptyRepoFolderFile)
 	EXPECT_FALSE(GitStat4.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat4.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat4.bIsTagged);
-	EXPECT_STREQ(GIT_REV_ZERO_C, GitStat4.HeadHashReadable);
+	EXPECT_STREQ(GIT_REV_SHA1_ZERO_C, GitStat4.HeadHashReadable);
 	EXPECT_STREQ("", GitStat4.HeadAuthor.c_str());
 }
 
-TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
+static void Basic(CGit& m_Git, CAutoTempDir& m_Dir)
 {
+	const auto hashType = m_Git.GetCurrentRepoHashType();
+
 	GitWCRev_t GitStat;
-	EXPECT_EQ(0, GetStatusUnCleanPath(m_Dir.GetTempDir(), GitStat));
+	ASSERT_EQ(0, GetStatusUnCleanPath(m_Dir.GetTempDir(), GitStat));
 	EXPECT_TRUE(GitStat.bIsGitItem);
 	EXPECT_FALSE(GitStat.bIsUnborn);
 	EXPECT_STREQ("master", GitStat.CurrentBranch.c_str());
@@ -298,7 +308,7 @@ TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
 	EXPECT_FALSE(GitStat.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat.bHasSubmoduleUnversioned);
 	EXPECT_FALSE(GitStat.bIsTagged);
-	EXPECT_STREQ("7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", GitStat.HeadHashReadable);
+	EXPECT_STREQ(TestHashChar("7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hashType), GitStat.HeadHashReadable);
 	EXPECT_STREQ("Sven Strickroth", GitStat.HeadAuthor.c_str());
 	EXPECT_STREQ("email@cs-ware.de", GitStat.HeadEmail.c_str());
 
@@ -317,7 +327,7 @@ TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
 	EXPECT_FALSE(GitStat2.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat2.bHasSubmoduleUnversioned);
 	EXPECT_TRUE(GitStat2.bIsTagged);
-	EXPECT_STREQ("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", GitStat2.HeadHashReadable);
+	EXPECT_STREQ(TestHashChar("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType), GitStat2.HeadHashReadable);
 	EXPECT_STREQ("Sven Strickroth", GitStat2.HeadAuthor.c_str());
 	EXPECT_STREQ("email@cs-ware.de", GitStat2.HeadEmail.c_str());
 
@@ -336,7 +346,7 @@ TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
 	EXPECT_FALSE(GitStat3.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat3.bHasSubmoduleUnversioned);
 	EXPECT_TRUE(GitStat3.bIsTagged);
-	EXPECT_STREQ("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", GitStat3.HeadHashReadable);
+	EXPECT_STREQ(TestHashChar("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType), GitStat3.HeadHashReadable);
 	EXPECT_STREQ("Sven Strickroth", GitStat3.HeadAuthor.c_str());
 	EXPECT_STREQ("email@cs-ware.de", GitStat3.HeadEmail.c_str());
 
@@ -353,7 +363,7 @@ TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
 	EXPECT_FALSE(GitStat4.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat4.bHasSubmoduleUnversioned);
 	EXPECT_TRUE(GitStat4.bIsTagged);
-	EXPECT_STREQ("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", GitStat4.HeadHashReadable);
+	EXPECT_STREQ(TestHashChar("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType), GitStat4.HeadHashReadable);
 	EXPECT_STREQ("Sven Strickroth", GitStat4.HeadAuthor.c_str());
 	EXPECT_STREQ("email@cs-ware.de", GitStat4.HeadEmail.c_str());
 
@@ -371,7 +381,7 @@ TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
 	EXPECT_FALSE(GitStat5.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat5.bHasSubmoduleUnversioned);
 	EXPECT_TRUE(GitStat5.bIsTagged);
-	EXPECT_STREQ("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", GitStat5.HeadHashReadable);
+	EXPECT_STREQ(TestHashChar("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType), GitStat5.HeadHashReadable);
 	EXPECT_STREQ("Sven Strickroth", GitStat5.HeadAuthor.c_str());
 	EXPECT_STREQ("email@cs-ware.de", GitStat5.HeadEmail.c_str());
 
@@ -389,9 +399,19 @@ TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
 	EXPECT_FALSE(GitStat6.bHasSubmoduleNewCommits);
 	EXPECT_FALSE(GitStat6.bHasSubmoduleUnversioned);
 	EXPECT_TRUE(GitStat6.bIsTagged);
-	EXPECT_STREQ("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", GitStat6.HeadHashReadable);
+	EXPECT_STREQ(TestHashChar("49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType), GitStat6.HeadHashReadable);
 	EXPECT_STREQ("Sven Strickroth", GitStat6.HeadAuthor.c_str());
 	EXPECT_STREQ("email@cs-ware.de", GitStat6.HeadEmail.c_str());
+}
+
+TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
+{
+	Basic(m_Git, m_Dir);
+}
+
+TEST_P(GitWCRevStatusCBasicGitWithTestSHA256RepoFixture, Basic)
+{
+	Basic(m_Git, m_Dir);
 }
 
 TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, GitWCRevignore)

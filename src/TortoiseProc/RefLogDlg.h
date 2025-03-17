@@ -59,5 +59,5 @@ protected:
 
 public:
 	CString			m_CurrentBranch;
-	CGitHash		m_SelectedHash;
+	CGitHash		m_SelectedHash;//
 };

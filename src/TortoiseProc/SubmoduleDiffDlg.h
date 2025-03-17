@@ -56,10 +56,10 @@ protected:
 	bool	m_bToIsWorkingCopy;
 	CString	m_sPath;
 
-	CGitHash m_sFromHash;
+	CGitHash m_sFromHash;//
 	CString	m_sFromSubject;
 	bool	m_bFromOK;
-	CGitHash m_sToHash;
+	CGitHash m_sToHash;//
 	CString	m_sToSubject;
 	bool	m_bToOK;
 	bool	m_bDirty;

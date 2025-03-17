@@ -189,8 +189,9 @@ private:
 	__int64		m_LastFileSizePackRef = -1;
 	__int64 m_LastFileSizeRefTable = -1;
 
+	GIT_HASH_TYPE m_hashType = GIT_HASH_TYPE::GIT_HASH_SHA1;
 	CString		m_HeadRefFile;
-	CGitHash	m_Head;
+	CGitHash	m_Head;//
 	CString		m_HeadFile;
 	CString		m_Gitdir;
 	CString		m_PackRefFile;

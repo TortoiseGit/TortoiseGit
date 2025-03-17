@@ -170,7 +170,7 @@ void CSyncDlg::OnBnClickedButtonPull()
 			MessageBox(g_Git.GetGitLastErr(L"Could not get hash of \"" + m_strLocalBranch + L"\"."), L"TortoiseGit", MB_ICONERROR);
 			return;
 		}
-		if (localBranchHash != m_oldHash || m_strLocalBranch != g_Git.GetCurrentBranch())
+		if (localBranchHash != m_oldHash || m_strLocalBranch != g_Git.GetCurrentBranch())// TODO
 		{
 			CString tmp;
 			tmp.Format(IDS_PROC_SYNC_SWITCHTO, static_cast<LPCWSTR>(m_strLocalBranch));

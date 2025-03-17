@@ -1,6 +1,6 @@
-// TortoiseGit - a Windows shell extension for easy version control
+﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2010-2011, 2013, 2015, 2023 - TortoiseGit
+// Copyright (C) 2010-2011, 2013, 2015, 2023, 2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -40,14 +40,14 @@ protected:
 
 	void DoDataExchange(CDataExchange* pDX) override;    // DDX/DDV support
 	BOOL OnInitDialog() override;
-	CString m_ModuleName;
 
 	DECLARE_MESSAGE_MAP()
 
 public:
 	BOOL	m_bBare;
 	CString	m_folder;
+	BOOL	m_bSHA256 = BST_UNCHECKED;
 
 protected:
-	afx_msg void OnBnClickedCheckBare();
+	afx_msg void OnBnClickedCheck();
 };
