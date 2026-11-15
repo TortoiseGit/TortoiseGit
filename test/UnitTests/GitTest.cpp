@@ -372,6 +372,50 @@ TEST(CGit, GetRepository)
 	EXPECT_TRUE(repo3.IsValid());
 }
 
+TEST(CGit, GetRepository_SHA256)
+{
+	CAutoTempDir tempdir;
+	CGit cgit;
+
+	cgit.m_CurrentDir = tempdir.GetTempDir() + L"\\aöäüb";
+	ASSERT_TRUE(CreateDirectory(cgit.m_CurrentDir, nullptr));
+
+	ASSERT_GIT_RUN_OK_EMPTY(cgit, L"git.exe init --object-format=sha256");
+
+	CAutoRepository repo2 = cgit.GetGitRepository(); // this tests GetGitRepository as well as m_Git.GetGitPathStringA
+	EXPECT_FALSE(repo2.IsValid());
+
+	cgit.m_CurrentDir = tempdir.GetTempDir() + L"\\aöäüb.git";
+	ASSERT_TRUE(CreateDirectory(cgit.m_CurrentDir, nullptr));
+
+	ASSERT_GIT_RUN_OK_EMPTY(cgit, L"git.exe init --bare --object-format=sha256");
+
+	CAutoRepository repo3 = cgit.GetGitRepository(); // this tests GetGitRepository as well as m_Git.GetGitPathStringA
+	EXPECT_FALSE(repo3.IsValid());
+}
+
+TEST(CGit, GetRepository_Reftable)
+{
+	CAutoTempDir tempdir;
+	CGit cgit;
+
+	cgit.m_CurrentDir = tempdir.GetTempDir() + L"\\aöäüb";
+	ASSERT_TRUE(CreateDirectory(cgit.m_CurrentDir, nullptr));
+
+	ASSERT_GIT_RUN_OK_EMPTY(cgit, L"git.exe init --ref-format=reftable");
+
+	CAutoRepository repo2 = cgit.GetGitRepository(); // this tests GetGitRepository as well as m_Git.GetGitPathStringA
+	EXPECT_FALSE(repo2.IsValid());
+
+	cgit.m_CurrentDir = tempdir.GetTempDir() + L"\\aöäüb.git";
+	ASSERT_TRUE(CreateDirectory(cgit.m_CurrentDir, nullptr));
+
+	ASSERT_GIT_RUN_OK_EMPTY(cgit, L"git.exe init --bare --ref-format=reftable");
+
+	CAutoRepository repo3 = cgit.GetGitRepository(); // this tests GetGitRepository as well as m_Git.GetGitPathStringA
+	EXPECT_FALSE(repo3.IsValid());
+}
+
 TEST_P(CBasicGitWithEmptyRepositoryFixture, IsInitRepos_GetInitAddList)
 {
 	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch());

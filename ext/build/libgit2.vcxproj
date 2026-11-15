@@ -56,8 +56,8 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>..\build\pcre2;..\zlib;..\libgit2\src\libgit2;..\libgit2\src\util;..\libgit2\include;..\libgit2\deps\llhttp;..\libgit2\deps\xdiff;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>LIBGIT2_NO_FEATURES_H;GIT_QSORT_S;GIT_HTTPS;GIT_WINHTTP;GIT_HTTPPARSER_BUILTIN;GIT_USE_NSEC;GIT_THREADS;GIT_SHA1_COLLISIONDETECT;GIT_SHA256_WIN32;GIT_NTLM;GIT_REGEX_PCRE2;GIT_IO_WSAPOLL;PCRE2_STATIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\build\pcre2;..\zlib;..\libgit2\src\libgit2;..\libgit2\src\util;..\libgit2\include;..\libgit2\deps\reftable;..\libgit2\deps\llhttp;..\libgit2\deps\xdiff;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>GIT_EXTERN_DECL=__declspec(dllexport);LIBGIT2_NO_FEATURES_H;GIT_QSORT_MSC;GIT_HTTP;GIT_HTTPS;GIT_HTTPS_WINHTTP;GIT_HTTPPARSER_BUILTIN;GIT_USE_NSEC;GIT_NSEC_WIN32;GIT_THREADS;GIT_THREADS_WIN32;GIT_SHA1_BUILTIN;GIT_SHA256_WIN32;GIT_REGEX_PCRE2;GIT_IO_WSAPOLL;PCRE2_STATIC;GIT_COMPRESSION_ZLIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(Platform)'=='Win32'">GIT_ARCH_32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(Platform)'=='x64'">GIT_ARCH_64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <PreprocessorDefinitions Condition="'$(Platform)'=='ARM64'">GIT_ARCH_64;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -80,10 +80,36 @@
     <ClCompile Include="..\libgit2\deps\llhttp\api.c" />
     <ClCompile Include="..\libgit2\deps\llhttp\http.c" />
     <ClCompile Include="..\libgit2\deps\llhttp\llhttp.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\basics.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\block.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\blocksource.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\error.c">
+      <ObjectFileName>$(IntDir)deps-reftable-error.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\libgit2\deps\reftable\fsck.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\iter.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\merged.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\pq.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\record.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\stack.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\system.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\table.c" />
+    <ClCompile Include="..\libgit2\deps\reftable\tree.c">
+      <ObjectFileName>$(IntDir)deps-reftable-tree.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\libgit2\deps\reftable\writer.c" />
+    <ClCompile Include="..\libgit2\src\libgit2\bundle.c" />
     <ClCompile Include="..\libgit2\src\libgit2\config_list.c" />
     <ClCompile Include="..\libgit2\src\libgit2\grafts.c" />
     <ClCompile Include="..\libgit2\src\libgit2\index_map.c" />
+    <ClCompile Include="..\libgit2\src\libgit2\refdb_reftable.c" />
     <ClCompile Include="..\libgit2\src\libgit2\settings.c" />
+    <ClCompile Include="..\libgit2\src\libgit2\transports\bundle.c">
+      <ObjectFileName>$(IntDir)transports-bundle.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\libgit2\src\libgit2\transports\http.c">
+      <ObjectFileName>$(IntDir)transports-http.obj</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\libgit2\src\libgit2\transports\httpparser.c" />
     <ClCompile Include="..\libgit2\src\libgit2\transports\ssh_exec.c" />
     <ClCompile Include="..\libgit2\src\libgit2\transports\ssh_libssh2.c" />
@@ -261,6 +287,32 @@
     <ClInclude Include="..\..\src\libgit2\filter-filter.h" />
     <ClInclude Include="..\..\src\libgit2\ssh-wintunnel.h" />
     <ClInclude Include="..\..\src\libgit2\system-call.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\basics.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\block.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\blocksource.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\constants.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\iter.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\merged.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\pq.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\record.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-basics.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-block.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-blocksource.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-constants.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-error.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-fsck.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-iterator.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-merged.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-record.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-stack.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-system.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-table.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\reftable-writer.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\stack.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\system.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\table.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\tree.h" />
+    <ClInclude Include="..\libgit2\deps\reftable\writer.h" />
     <ClInclude Include="..\libgit2\include\git2\annotated_commit.h" />
     <ClInclude Include="..\libgit2\include\git2\apply.h" />
     <ClInclude Include="..\libgit2\include\git2\blame.h" />
@@ -315,10 +367,12 @@
     <ClInclude Include="..\libgit2\include\git2\transaction.h" />
     <ClInclude Include="..\libgit2\include\git2\transport.h" />
     <ClInclude Include="..\libgit2\include\git2\worktree.h" />
+    <ClInclude Include="..\libgit2\src\libgit2\bundle.h" />
     <ClInclude Include="..\libgit2\src\libgit2\config_list.h" />
     <ClInclude Include="..\libgit2\src\libgit2\grafts.h" />
     <ClInclude Include="..\libgit2\src\libgit2\hashmap_oid.h" />
     <ClInclude Include="..\libgit2\src\libgit2\index_map.h" />
+    <ClInclude Include="..\libgit2\src\libgit2\refdb_reftable.h" />
     <ClInclude Include="..\libgit2\src\libgit2\strarray.h" />
     <ClInclude Include="..\libgit2\src\libgit2\transports\httpparser.h" />
     <ClInclude Include="..\libgit2\src\libgit2\transports\ssh_exec.h" />

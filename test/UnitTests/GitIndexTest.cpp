@@ -562,6 +562,24 @@ TEST_P(CBasicGitWithMultiLinkedTestWithSubmoduleRepoFixture, ReadHeadTreeSubmodu
 	EXPECT_STREQ(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", linkedHeadList2.GetHEADHash().ToString());
 }
 
+TEST_P(GitIndexCBasicGitFixture, ReadHeadTree_SHA256)
+{
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init --object-format=sha256");
+
+	CGitHeadFileList headList;
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	ASSERT_EQ(-1, headList.ReadHeadHash(m_Dir.GetTempDir()));
+}
+
+TEST_P(GitIndexCBasicGitFixture, ReadHeadTree_Reftable)
+{
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init --ref-format=reftable");
+
+	CGitHeadFileList headList;
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	ASSERT_EQ(-1, headList.ReadHeadHash(m_Dir.GetTempDir()));
+}
+
 TEST(GitIndex, SearchInSortVector)
 {
 	std::vector<CGitFileName> vector;

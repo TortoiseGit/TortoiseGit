@@ -140,9 +140,9 @@ static std::wstring GetSystemGitConfig()
 static int RepoStatus(const wchar_t* path, std::string pathA, git_repository* repo, GitWCRev_t& GitStat)
 {
 	git_status_options git_status_options = GIT_STATUS_OPTIONS_INIT;
-	git_status_options.flags = GIT_STATUS_OPT_INCLUDE_UNTRACKED | GIT_STATUS_OPT_RECURSE_UNTRACKED_DIRS;
+	git_status_options.flags = GIT_STATUS_INCLUDE_UNTRACKED | GIT_STATUS_RECURSE_UNTRACKED_DIRS;
 	if (GitStat.bNoSubmodules)
-		git_status_options.flags |= GIT_STATUS_OPT_EXCLUDE_SUBMODULES;
+		git_status_options.flags |= GIT_STATUS_EXCLUDE_SUBMODULES;
 
 	std::string workdir(git_repository_workdir(repo));
 	std::transform(pathA.begin(), pathA.end(), pathA.begin(), [](char c) { return (c == '\\') ? '/' : c; });
@@ -168,11 +168,11 @@ static int RepoStatus(const wchar_t* path, std::string pathA, git_repository* re
 	if (git_status_options.pathspec.count > 0)
 		git_status_options.pathspec.strings = const_cast<char**>(pathspec.data());
 
-	CAutoStatusList status;
-	if (git_status_list_new(status.GetPointer(), repo, &git_status_options) < 0)
+	CAutoStatus status;
+	if (git_status_workdir(status.GetPointer(), repo, &git_status_options) < 0)
 		return ERR_GIT_ERR;
 
-	for (size_t i = 0, maxi = git_status_list_entrycount(status); i < maxi; ++i)
+	for (size_t i = 0, maxi = git_status_entrycount(status); i < maxi; ++i)
 	{
 		const git_status_entry* s = git_status_byindex(status, i);
 		if (s->index_to_workdir && s->index_to_workdir->new_file.mode == GIT_FILEMODE_COMMIT)
@@ -192,7 +192,7 @@ static int RepoStatus(const wchar_t* path, std::string pathA, git_repository* re
 		}
 		if (s->status == GIT_STATUS_CURRENT)
 			continue;
-		if (s->status == GIT_STATUS_WT_NEW || s->status == GIT_STATUS_INDEX_NEW)
+		if (s->status == GIT_STATUS_WORKDIR_NEW || s->status == GIT_STATUS_INDEX_NEW)
 			GitStat.HasUnversioned = TRUE;
 		else
 			GitStat.HasMods = TRUE;
@@ -210,7 +210,7 @@ static int RepoStatus(const wchar_t* path, std::string pathA, git_repository* re
 	}
 	unsigned int status_flags = 0;
 	int ret = git_status_file(&status_flags, repo, pathA.c_str());
-	GitStat.bIsGitItem = (ret == GIT_OK && !(status_flags & (GIT_STATUS_WT_NEW | GIT_STATUS_IGNORED | GIT_STATUS_INDEX_NEW)));
+	GitStat.bIsGitItem = (ret == GIT_OK && !(status_flags & (GIT_STATUS_WORKDIR_NEW | GIT_STATUS_IGNORED | GIT_STATUS_INDEX_NEW)));
 	return 0;
 }
 
@@ -247,7 +247,6 @@ int GetStatus(const wchar_t* path, GitWCRev_t& GitStat)
 	git_libgit2_opts(GIT_OPT_SET_SEARCH_PATH, GIT_CONFIG_LEVEL_SYSTEM, CUnicodeUtils::StdGetUTF8(systemConfig).c_str());
 	git_libgit2_opts(GIT_OPT_SET_SEARCH_PATH, GIT_CONFIG_LEVEL_GLOBAL, CUnicodeUtils::StdGetUTF8(GetHomePath()).c_str());
 	git_libgit2_opts(GIT_OPT_SET_SEARCH_PATH, GIT_CONFIG_LEVEL_XDG, CUnicodeUtils::StdGetUTF8(GetXDGConfigPath()).c_str());
-	git_libgit2_opts(GIT_OPT_SET_SEARCH_PATH, GIT_CONFIG_LEVEL_PROGRAMDATA, L"");
 
 	std::string pathA = CUnicodeUtils::StdGetUTF8(path);
 	CAutoBuf dotgitdir;
