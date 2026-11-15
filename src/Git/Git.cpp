@@ -2510,7 +2510,6 @@ BOOL CGit::CheckMsysGitDir(BOOL bFallback)
 	CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": ms_LastMsysGitDir = %s\n", static_cast<LPCWSTR>(CGit::ms_LastMsysGitDir));
 	CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": ms_MsysGitRootDir = %s\n", static_cast<LPCWSTR>(CGit::ms_MsysGitRootDir));
 	CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": System config = %s\n", static_cast<LPCWSTR>(g_Git.GetGitSystemConfig()));
-	SetLibGit2SearchPath(GIT_CONFIG_LEVEL_PROGRAMDATA, L"");
 
 	if (ms_bCygwinGit)
 		CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": CygwinHack: true\n");
@@ -2675,13 +2674,14 @@ BOOL CGit::CheckCleanWorkTree(bool stagedOk /* false */)
 
 		git_status_options statusopt = GIT_STATUS_OPTIONS_INIT;
 		statusopt.show = stagedOk ? GIT_STATUS_SHOW_WORKDIR_ONLY : GIT_STATUS_SHOW_INDEX_AND_WORKDIR;
-		statusopt.flags = GIT_STATUS_OPT_UPDATE_INDEX | GIT_STATUS_OPT_EXCLUDE_SUBMODULES;
+		statusopt.update_index = GIT_INDEX_UPDATE_REQUIRED;
+		statusopt.flags = GIT_STATUS_EXCLUDE_SUBMODULES | GIT_STATUS_EXCLUDE_UNTRACKED;
 
-		CAutoStatusList status;
-		if (git_status_list_new(status.GetPointer(), repo, &statusopt))
+		CAutoStatus status;
+		if (git_status_workdir(status.GetPointer(), repo, &statusopt))
 			return FALSE;
 
-		return (0 == git_status_list_entrycount(status));
+		return (0 == git_status_entrycount(status));
 	}
 
 	if (Run(L"git.exe rev-parse --verify HEAD", nullptr, nullptr, CP_UTF8))

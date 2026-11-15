@@ -52,12 +52,15 @@ bool ResetProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, in
 	CAutoObject target;
 	if (git_revparse_single(target.GetPointer(), repo, CUnicodeUtils::GetUTF8(m_revision)))
 		goto error;
-	checkout_options.progress_payload = &cbpayload;
-	checkout_options.progress_cb = [](const char*, size_t completed_steps, size_t total_steps, void* payload)
+	checkout_options.payload = &cbpayload;
+	checkout_options.progress_cb = [](const char*, size_t completed_steps, size_t total_steps, void* payload) -> int
 	{
 		auto cbpayload = static_cast<CGitProgressList::Payload*>(payload);
 		cbpayload->list->m_itemCountTotal = static_cast<int>(total_steps);
 		cbpayload->list->m_itemCount = static_cast<int>(completed_steps);
+		if (cbpayload->list->IsCancelled())
+			return GIT_EUSER;
+		return 0;
 	};
 	checkout_options.notify_cb = [](git_checkout_notify_t, const char* pPath, const git_diff_file*, const git_diff_file*, const git_diff_file*, void* payload) -> int
 	{
@@ -75,7 +78,7 @@ bool ResetProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, in
 		return 0;
 	};
 	checkout_options.notify_flags = GIT_CHECKOUT_NOTIFY_UPDATED;
-	checkout_options.notify_payload = list;
+	checkout_options.payload = list;
 	if (git_reset(repo, target, static_cast<git_reset_t>(m_resetType + 1), &checkout_options))
 		goto error;
 

@@ -40,7 +40,7 @@ bool CloneProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, in
 	git_checkout_options checkout_opts = GIT_CHECKOUT_OPTIONS_INIT;
 	checkout_opts.checkout_strategy = m_bNoCheckout ? GIT_CHECKOUT_NONE : GIT_CHECKOUT_SAFE;
 	checkout_opts.progress_cb = CheckoutCallback;
-	checkout_opts.progress_payload = list;
+	checkout_opts.payload = list;
 
 	git_clone_options cloneOpts = GIT_CLONE_OPTIONS_INIT;
 	git_remote_callbacks& callbacks = cloneOpts.fetch_opts.callbacks;
@@ -57,7 +57,7 @@ bool CloneProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, in
 	cloneOpts.bare = m_bBare;
 	CStringA envTemplateDir = CUnicodeUtils::GetUTF8(g_Git.m_Environment.GetEnv(L"GIT_TEMPLATE_DIR"));
 	if (!envTemplateDir.IsEmpty())
-		cloneOpts.repository_cb_payload = const_cast<char*>(static_cast<LPCSTR>(envTemplateDir));
+		cloneOpts.payload = const_cast<char*>(static_cast<LPCSTR>(envTemplateDir));
 	cloneOpts.repository_cb = [](git_repository** out, const char* path, int bare, void* payload) -> int
 	{
 		git_repository_init_options init_options = GIT_REPOSITORY_INIT_OPTIONS_INIT;
@@ -86,7 +86,7 @@ bool CloneProgressCommand::Run(CGitProgressList* list, CString& sWindowTitle, in
 	};
 	remote_cb_payload remote_cb_payloadData;
 	remote_cb_payloadData.remoteName = m_remote.IsEmpty() ? CStringA("origin") : CUnicodeUtils::GetUTF8(m_remote);
-	cloneOpts.remote_cb_payload = &remote_cb_payloadData;
+	cloneOpts.payload = &remote_cb_payloadData;
 
 	CStringA checkout_branch = CUnicodeUtils::GetUTF8(m_RefSpec);
 	if (!checkout_branch.IsEmpty())
