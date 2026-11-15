@@ -18,15 +18,28 @@
 //
 
 #pragma once
-#define GIT_HASH_SIZE 20
+#define GIT_HASH_SHA1_SIZE 20
+#define GIT_HASH_SHA256_SIZE 32
+#define GIT_HASH_MAX_SIZE GIT_HASH_SHA256_SIZE
+#define GIT_HASH_SIZE GIT_HASH_SHA1_SIZE
 
 /* also see gitdll.c */
-static_assert(sizeof(git_oid) == GIT_HASH_SIZE, "hash size needs to be the same as in libgit2");
-static_assert(sizeof(git_oid) == GIT_HASH_SIZE, "hash size needs to be the same as in libgit2");
-static_assert(sizeof(git_oid::id) == GIT_HASH_SIZE, "hash size needs to be the same as in libgit2");
+static_assert(sizeof(git_oid::id) == GIT_HASH_MAX_SIZE, "hash size needs to be the same as in libgit2");
 
 #define GIT_REV_ZERO_C "0000000000000000000000000000000000000000"
 #define GIT_REV_ZERO _T(GIT_REV_ZERO_C)
+static_assert(sizeof(GIT_REV_ZERO_C) == 2 * GIT_HASH_SHA1_SIZE + 1);
+
+/** The type of object id. */
+enum class GIT_HASH_TYPE : unsigned char
+{
+	GIT_HASH_UNKNOWN = 0, /**< UNKNOWN, not initialized yet */
+	GIT_HASH_SHA1 = 1, /**< SHA1 */
+	GIT_HASH_SHA256 = 2 /**< SHA256 */
+};
+#define GIT_HASH_DEFAULT GIT_HASH_SHA1
+static_assert(GIT_OID_SHA1 == static_cast<int>(GIT_HASH_TYPE::GIT_HASH_SHA1), "needs to be the same in libgit2");
+static_assert(GIT_OID_SHA256 == static_cast<int>(GIT_HASH_TYPE::GIT_HASH_SHA256), "needs to be the same in libgit2");
 
 class CGitHash;
 template<>
@@ -35,26 +48,35 @@ struct std::hash<CGitHash>;
 class CGitHash
 {
 private:
-	unsigned char m_hash[GIT_HASH_SIZE]{};
+	/** type of object id */
+	GIT_HASH_TYPE m_type = GIT_HASH_TYPE::GIT_HASH_DEFAULT;
+
+	/** raw binary formatted id */
+	unsigned char m_hash[GIT_HASH_MAX_SIZE]{};
 
 public:
 	CGitHash() = default;
 	CGitHash(const git_oid* oid)
 	{
-		git_oid_cpy(reinterpret_cast<git_oid*>(m_hash), oid);
+		static_assert(sizeof(CGitHash) == sizeof(git_oid), "must be equal");
+		static_assert(&(((CGitHash*)nullptr)->m_hash) == &(((git_oid*)nullptr)->id), "must be equal");
+		static_assert(&(((CGitHash*)nullptr)->m_type) == (void*)&(((git_oid*)nullptr)->type), "must be equal");
+		git_oid_cpy(reinterpret_cast<git_oid*>(this), oid);
+		ASSERT(m_type == GIT_HASH_TYPE::GIT_HASH_SHA1);
 	}
 	CGitHash(const git_oid& oid)
+		: CGitHash(&oid)
 	{
-		git_oid_cpy(reinterpret_cast<git_oid*>(m_hash), &oid);
 	}
 	CGitHash& operator = (const git_oid* oid)
 	{
-		git_oid_cpy(reinterpret_cast<git_oid*>(m_hash), oid);
+		git_oid_cpy(reinterpret_cast<git_oid*>(this), oid);
+		ASSERT(m_type == GIT_HASH_TYPE::GIT_HASH_SHA1);
 		return *this;
 	}
 	CGitHash& operator = (const git_oid& oid)
 	{
-		git_oid_cpy(reinterpret_cast<git_oid*>(m_hash), &oid);
+		*this = &oid;
 		return *this;
 	}
 
@@ -121,7 +143,8 @@ public:
 	template<size_t Length>
 	static CGitHash FromRaw(const unsigned char(&raw)[Length])
 	{
-		static_assert(Length >= GIT_HASH_SIZE);
+		static_assert(Length >= GIT_HASH_SHA1_SIZE);
+		static_assert(Length <= GIT_HASH_MAX_SIZE);
 		CGitHash hash;
 		memcpy(hash.m_hash, raw, GIT_HASH_SIZE);
 		return hash;
@@ -161,7 +184,10 @@ public:
 
 	operator const git_oid*() const
 	{
-		return reinterpret_cast<const git_oid*>(m_hash);
+		static_assert(sizeof(CGitHash) == sizeof(git_oid), "must be equal");
+		static_assert(&(((CGitHash*)nullptr)->m_hash) == &(((git_oid*)nullptr)->id), "must be equal");
+		static_assert(&(((CGitHash*)nullptr)->m_type) == (void*)&(((git_oid*)nullptr)->type), "must be equal");
+		return reinterpret_cast<const git_oid*>(this);
 	}
 
 	const unsigned char* ToRaw() const

@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2013-2014, 2019-2020, 2023 - TortoiseGit
+// Copyright (C) 2013-2014, 2019-2020, 2023, 2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -27,13 +27,16 @@ protected:
 	bool m_bBare = false;
 	bool m_bNoCheckout = false;
 
-	static void CheckoutCallback(const char *path, size_t cur, size_t tot, void *payload)
+	static int CheckoutCallback(const char *path, size_t cur, size_t tot, void *payload)
 	{
 		CTGitPath tpath = CUnicodeUtils::GetUnicode(path);
 		auto list = static_cast<CGitProgressList*>(payload);
 		list->m_itemCountTotal = static_cast<int>(tot);
 		list->m_itemCount = static_cast<int>(cur);
 		list->AddNotify(new CGitProgressList::WC_File_NotificationData(tpath, Git_WC_Notify_Action::Checkout));
+		if (list->IsCancelled())
+			return GIT_EUSER;
+		return 0;
 	}
 
 public:

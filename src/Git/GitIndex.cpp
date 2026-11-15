@@ -279,7 +279,10 @@ int CGitIndexList::GetFileStatus(CAutoRepository& repository, const CString& git
 		if (isSymlink && S_ISLNK(entry.m_Mode))
 		{
 			CStringA linkDestination;
-			if (!CPathUtils::ReadLink(CombinePath(gitdir, entry.m_FileName), &linkDestination) && !git_odb_hash(&actual, static_cast<LPCSTR>(linkDestination), linkDestination.GetLength(), GIT_OBJECT_BLOB) && !git_oid_cmp(&actual, entry.m_IndexHash))
+			git_object_id_options opts = GIT_OBJECT_ID_OPTIONS_INIT;
+			opts.object_type = GIT_OBJECT_BLOB;
+			opts.oid_type = git_repository_oid_type(repository);
+			if (!CPathUtils::ReadLink(CombinePath(gitdir, entry.m_FileName), &linkDestination) && !git_object_id_from_buffer(&actual, static_cast<LPCSTR>(linkDestination), linkDestination.GetLength(), &opts) && !git_oid_cmp(&actual, entry.m_IndexHash))
 			{
 				entry.m_ModifyTime = static_cast<int32_t>(CGit::filetime_to_time_t(time));
 				entry.m_ModifyTimeNanos = (time % 10000000) * 100;
@@ -477,6 +480,12 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 
 	m_HeadFile = m_Gitdir;
 	m_HeadFile += L"HEAD";
+
+	CString projectConfig = g_AdminDirMap.GetAdminDir(gitdir) + L"config";
+	CAutoConfig temp{ true };
+	git_config_add_file_ondisk(temp, CGit::GetGitPathStringA(projectConfig), GIT_CONFIG_LEVEL_LOCAL, nullptr, FALSE);
+	if (CAutoBuf configValue; git_config_get_string_buf(configValue, temp, "extensions.objectformat") == 0 && std::string_view(configValue->ptr, configValue->size) == "sha256")
+		return -1;
 
 	CAutoFile hfile = OpenFile(m_HeadFile);
 

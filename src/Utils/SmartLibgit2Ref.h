@@ -20,6 +20,8 @@
 #pragma once
 #include "UnicodeUtils.h"
 #include <vector>
+#include "git2/sys/errors.h"
+#include "scope_exit_noexcept.h"
 
 /**
 * \ingroup Utils
@@ -157,7 +159,7 @@ using CAutoRevwalk				= CSmartLibgit2Ref<git_revwalk,				git_revwalk_free>;
 using CAutoBranchIterator		= CSmartLibgit2Ref<git_branch_iterator,		git_branch_iterator_free>;
 using CAutoReferenceIterator	= CSmartLibgit2Ref<git_reference_iterator,	git_reference_iterator_free>;
 using CAutoDescribeResult		= CSmartLibgit2Ref<git_describe_result,		git_describe_result_free>;
-using CAutoStatusList			= CSmartLibgit2Ref<git_status_list,			git_status_list_free>;
+using CAutoStatus				= CSmartLibgit2Ref<git_status,				git_status_free>;
 using CAutoNote					= CSmartLibgit2Ref<git_note,				git_note_free>;
 using CAutoSignature			= CSmartLibgit2Ref<git_signature,			git_signature_free>;
 using CAutoMailmap				= CSmartLibgit2Ref<git_mailmap,				git_mailmap_free>;
@@ -197,7 +199,32 @@ public:
 
 	int Open(const char* gitDirA)
 	{
-		return git_repository_open(GetPointer(), gitDirA);
+		if (const int ret = git_repository_open(GetPointer(), gitDirA); ret < 0)
+			return ret;
+
+		if (git_repository_oid_type(*this) != GIT_OID_SHA1)
+		{
+			Free();
+			git_error_set(GIT_ERROR_REPOSITORY, "unknown object format");
+			return -1;
+		}
+
+		git_config* config = nullptr;
+		SCOPE_EXIT { if (config) git_config_free(config); };
+		if (const auto ret = git_repository_config(&config, *this); ret < 0)
+		{
+			Free();
+			return ret;
+		}
+		CAutoBuf buf;
+		if (git_config_get_string_buf(buf, config, "extensions.refStorage") != GIT_ENOTFOUND)
+		{
+			Free();
+			git_error_set(GIT_ERROR_REPOSITORY, "extensions.refStorage unsupported");
+			return -1;
+		}
+
+		return 0;
 	}
 
 	CAutoRepository(const CAutoRepository&) = delete;

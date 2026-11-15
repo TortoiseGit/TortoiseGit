@@ -55,7 +55,7 @@ TEST(GitWCRevStatus, EmptyBareRepo)
 	CAutoTempDir tempdir;
 
 	git_repository_init_options options = GIT_REPOSITORY_INIT_OPTIONS_INIT;
-	options.flags = GIT_REPOSITORY_INIT_MKPATH | GIT_REPOSITORY_INIT_BARE | GIT_REPOSITORY_INIT_NO_DOTGIT_DIR;
+	options.flags = GIT_REPOSITORY_INIT_MKPATH | GIT_REPOSITORY_INIT_BARE;
 	CAutoRepository repo;
 	ASSERT_EQ(0, git_repository_init_ext(repo.GetPointer(), CUnicodeUtils::GetUTF8(tempdir.GetTempDir()), &options));
 

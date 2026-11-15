@@ -123,8 +123,6 @@ protected:
 	{
 		switch (level)
 		{
-		case GIT_CONFIG_LEVEL_PROGRAMDATA:
-			return L"P";
 		case GIT_CONFIG_LEVEL_SYSTEM:
 			return L"S";
 		case GIT_CONFIG_LEVEL_XDG:
