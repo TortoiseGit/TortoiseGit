@@ -13,6 +13,7 @@ Released: unreleased
 == Bug Fixes ==
  * Correctly parse Git commits with multiple authors
    Re-use libgit's identity parsing code
+ * Fixed issue #4294: Wrap Lines slows large-file opening and clips CJK text in TortoiseGitMerge
 
 ﻿= Release 2.19.3 =
 Released: 2026-11-29
