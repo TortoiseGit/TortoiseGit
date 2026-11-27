@@ -1695,7 +1695,8 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 		auto hashMapSharedPtr{ m_HashMap.load() };
 		const auto& hashMap = *hashMapSharedPtr;
 		const bool isHeadCommit = (pSelLogEntry->m_CommitHash == headHash);
-		CString currentBranch = L"refs/heads/" + g_Git.GetCurrentBranch();
+		CString currentBranchName = g_Git.GetCurrentBranch();
+		CString currentBranch = L"refs/heads/" + currentBranchName;
 		CTGitPath workingTree(g_Git.m_CurrentDir);
 		const bool isMergeActive = workingTree.IsMergeActive();
 		const bool isBisectActive = workingTree.IsBisectActive();
@@ -1961,7 +1962,7 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 				if (m_ContextMenuMask&GetContextMenuBit(ID_REPOBROWSE))
 					popup.AppendMenuIcon(ID_REPOBROWSE, IDS_LOG_BROWSEREPO, IDI_REPOBROWSE);
 
-				str.Format(IDS_LOG_POPUP_MERGEREV, static_cast<LPCWSTR>(g_Git.GetCurrentBranch()));
+				str.Format(IDS_LOG_POPUP_MERGEREV, static_cast<LPCWSTR>(currentBranchName));
 
 				if (m_ContextMenuMask&GetContextMenuBit(ID_MERGEREV) && !isHeadCommit && m_hasWC && !isMergeActive && !isStash)
 				{
@@ -1973,7 +1974,7 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 						popup.SetMenuItemData(ID_MERGEREV, reinterpret_cast<LONG_PTR>(&hashMap.find(pSelLogEntry->m_CommitHash)->second[index]));
 				}
 
-				str.Format(IDS_RESET_TO_THIS_FORMAT, static_cast<LPCWSTR>(g_Git.GetCurrentBranch()));
+				str.Format(IDS_RESET_TO_THIS_FORMAT, static_cast<LPCWSTR>(currentBranchName));
 
 				if (m_ContextMenuMask&GetContextMenuBit(ID_RESET) && m_hasWC && !isStash)
 					popup.AppendMenuIcon(ID_RESET, str, IDI_RESET);
@@ -2048,7 +2049,7 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 				if (m_ContextMenuMask&GetContextMenuBit(ID_CREATE_TAG) && !isStash)
 					popup.AppendMenuIcon(ID_CREATE_TAG,IDS_CREATE_TAG_AT_THIS , IDI_TAG);
 
-				str.Format(IDS_REBASE_THIS_FORMAT, static_cast<LPCWSTR>(g_Git.GetCurrentBranch()));
+				str.Format(IDS_REBASE_THIS_FORMAT, static_cast<LPCWSTR>(currentBranchName));
 
 				if (pSelLogEntry->m_CommitHash != headHash && m_hasWC && !isMergeActive && !isStash)
 					if(m_ContextMenuMask&GetContextMenuBit(ID_REBASE_TO_VERSION))
