@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2015-2020, 2025 - TortoiseGit
+// Copyright (C) 2015-2020, 2025-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -229,7 +229,7 @@ static void SafeFetchFullInfo(CGit* cGit)
 	EXPECT_STREQ(L"0", list[0].m_StatDel);
 	EXPECT_EQ(0, list[0].m_ParentNo);
 	EXPECT_EQ(CTGitPath::LOGACTIONS_REPLACED, list[0].m_Action);
-	EXPECT_FALSE(list[1].IsDirectory());
+	EXPECT_FALSE(list[0].IsDirectory());
 	EXPECT_STREQ(L"newfiles2 - Cöpy.txt", list[1].GetGitPathString());
 	EXPECT_STREQ(L"", list[1].GetGitOldPathString());
 	EXPECT_STREQ(L"1", list[1].m_StatAdd);
