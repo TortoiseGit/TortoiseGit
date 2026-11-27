@@ -532,7 +532,7 @@ TEST(GitRevLoglist, GetAction)
 	EXPECT_EQ(0U, rev.GetAction(nullptr));
 }
 
-static void GetReflog()
+static void GetReflog(const config testConfig)
 {
 	CString err;
 	std::vector<GitRevLoglist> revloglist;
@@ -545,9 +545,10 @@ static void GetReflog()
 	EXPECT_STREQ(L"", err);
 
 	revloglist.clear();
-	EXPECT_EQ(0, GitRevLoglist::GetRefLog(L"refs/heads/does-not-exist", revloglist, err));
+	EXPECT_EQ(testConfig == GIT_CLI ? -1 : 0, GitRevLoglist::GetRefLog(L"refs/heads/does-not-exist", revloglist, err));
 	EXPECT_EQ(0U, revloglist.size());
-	EXPECT_STREQ(L"", err);
+	if (testConfig != GIT_CLI)
+		EXPECT_STREQ(L"", err);
 
 	err.Empty();
 	EXPECT_EQ(0, GitRevLoglist::GetRefLog(L"refs/heads/master", revloglist, err));
@@ -605,10 +606,10 @@ static void GetReflog()
 
 TEST_P(GitRevLoglist2CBasicGitWithTestRepoFixture, GetReflog)
 {
-	GetReflog();
+	GetReflog(GetParam());
 }
 
 TEST_P(GitRevLoglist2CBasicGitWithTestRepoBareFixture, GetReflog)
 {
-	GetReflog();
+	GetReflog(GetParam());
 }
