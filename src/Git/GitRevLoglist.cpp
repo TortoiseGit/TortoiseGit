@@ -494,7 +494,7 @@ int GitRevLoglist::GetRefLog(const CString& ref, std::vector<GitRevLoglist>& ref
 	CString cmd, out;
 	try
 	{
-		cmd.Format(L"git.exe reflog show --pretty=\"%%H %%gD: %%gs\" --date=raw --end-of-options %s", static_cast<LPCWSTR>(CGit::QuoteParameter(ref)));
+		cmd.Format(L"git.exe reflog show --pretty=\"%%H %%gD: %%gs\" --date=raw --end-of-options %s --", static_cast<LPCWSTR>(CGit::QuoteParameter(ref)));
 	}
 	catch (illegal_git_parameter& e)
 	{
