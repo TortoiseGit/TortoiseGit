@@ -3318,13 +3318,9 @@ void CLogDlg::ShowStartRef()
 	CString showStartRef = m_LogList.GetRange();
 	if (showStartRef.IsEmpty() || showStartRef == L"HEAD")
 	{
-		showStartRef.Empty();
-		//Ref name is HEAD
-		if (g_Git.Run(L"git.exe symbolic-ref HEAD", &showStartRef, nullptr, CP_UTF8))
+		if (CGit::GetCurrentBranchFromFile(g_Git.m_CurrentDir, showStartRef, false) != 0)
 			showStartRef.LoadString(IDS_PROC_LOG_NOBRANCH);
-		showStartRef.Trim(L"\r\n\t ");
 	}
-
 
 	showStartRef = g_Git.StripRefName(showStartRef);
 
