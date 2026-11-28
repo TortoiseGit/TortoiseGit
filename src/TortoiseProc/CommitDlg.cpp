@@ -552,8 +552,8 @@ static bool UpdateIndex(CMassiveGitTask &mgt, CSysProgressDlg &sysProgressDlg, i
 
 static void DoPush(HWND hWnd, bool usePushDlg)
 {
-	CString head;
-	if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, head))
+	CString head = g_Git.GetCurrentBranch().value_or(L"");
+	if (head.IsEmpty())
 		return;
 	CString remote, remotebranch;
 	g_Git.GetRemotePushBranch(head, remote, remotebranch);
@@ -1004,7 +1004,7 @@ void CCommitDlg::OnOK()
 			bCloseCommitDlg = false;
 			if (m_bCreateNewBranch)
 			{
-				SetDlgItemText(IDC_COMMIT_TO, g_Git.GetCurrentBranch()); // issue #3625
+				SetDlgItemText(IDC_COMMIT_TO, g_Git.GetCurrentBranch().value_or(L"(error retrieving current branch)")); // issue #3625
 				GetDlgItem(IDC_NEWBRANCH)->ShowWindow(SW_HIDE);
 				GetDlgItem(IDC_COMMIT_TO)->ShowWindow(SW_SHOW);
 			}
@@ -1430,7 +1430,7 @@ UINT CCommitDlg::StatusThread()
 			m_ListCtrl.Show(dwShow, dwCheck);
 		}
 
-		SetDlgItemText(IDC_COMMIT_TO, g_Git.GetCurrentBranch());
+		SetDlgItemText(IDC_COMMIT_TO, g_Git.GetCurrentBranch().value_or(L"(error retrieving current branch)"));
 		m_tooltips.AddTool(GetDlgItem(IDC_STATISTICS), m_ListCtrl.GetStatisticsString());
 		if (m_ListCtrl.GetItemCount() != 0 && m_ListCtrl.GetTopIndex() == 0 && (m_bDoNotStoreLastSelectedLine || CRegDWORD(L"Software\\TortoiseGit\\RememberFileListPosition", TRUE) != TRUE))
 			m_ListCtrl.SetItemState(0, LVIS_SELECTED, LVIS_SELECTED);
@@ -2958,8 +2958,7 @@ void CCommitDlg::OnHdnItemchangedFilelist(NMHDR * /*pNMHDR*/, LRESULT *pResult)
 
 int CCommitDlg::CheckHeadDetach()
 {
-	CString output;
-	if (CGit::GetCurrentBranchFromFile(g_Git.m_CurrentDir, output))
+	if (const auto ret = g_Git.IsDetachedHead(); ret.value_or(false))
 	{
 		const int retval = CMessageBox::Show(GetSafeHwnd(), IDS_PROC_COMMIT_DETACHEDWARNING, IDS_APPNAME, MB_YESNOCANCEL | MB_ICONWARNING);
 		if(retval == IDYES)
@@ -2970,6 +2969,8 @@ int CCommitDlg::CheckHeadDetach()
 		else if (retval == IDCANCEL)
 			return 1;
 	}
+	else if (!ret.has_value())
+		MessageBox(L"Could not check whether HEAD is detached: " + ret.error(), L"TortoiseGit", MB_ICONERROR);
 	return 0;
 }
 

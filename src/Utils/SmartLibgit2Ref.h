@@ -21,7 +21,6 @@
 #include "UnicodeUtils.h"
 #include <vector>
 #include "git2/sys/errors.h"
-#include "scope_exit_noexcept.h"
 
 /**
 * \ingroup Utils
@@ -206,21 +205,6 @@ public:
 		{
 			Free();
 			git_error_set(GIT_ERROR_REPOSITORY, "unknown object format");
-			return -1;
-		}
-
-		git_config* config = nullptr;
-		SCOPE_EXIT { if (config) git_config_free(config); };
-		if (const auto ret = git_repository_config(&config, *this); ret < 0)
-		{
-			Free();
-			return ret;
-		}
-		CAutoBuf buf;
-		if (git_config_get_string_buf(buf, config, "extensions.refStorage") != GIT_ENOTFOUND)
-		{
-			Free();
-			git_error_set(GIT_ERROR_REPOSITORY, "extensions.refStorage unsupported");
 			return -1;
 		}
 

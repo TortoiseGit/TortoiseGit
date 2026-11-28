@@ -384,7 +384,7 @@ static __int64 ReadModifyTime(HANDLE file, __int64& modifyTime)
 	return true;
 }
 
-int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const std::string_view headRef)
+int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const std::string_view headRef, const bool ignoreCase)
 {
 	ATLASSERT(m_Head.IsEmpty());
 
@@ -455,7 +455,7 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const st
 
 		m_Head = refHash;
 		m_bRefFromPackRefFile = true;
-		return 0;
+		return ReadTree(ignoreCase);
 	}
 
 	// ref not found -> unborn branch
@@ -472,11 +472,30 @@ static bool IsValidBranchName(const std::string_view ref)
 	return git_reference_name_is_valid(&valid, refString.data()) == 0 && valid;
 }
 
-int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
+int CGitHeadFileList::ReadHeadHashAndTree(const CString& gitdir, const bool ignoreCase)
 {
-	ATLASSERT(m_Gitdir.IsEmpty() && m_HeadFile.IsEmpty() && m_Head.IsEmpty());
+	ATLASSERT(m_Gitdir.IsEmpty() && m_HeadFile.IsEmpty() && m_Head.IsEmpty() && m_RefTable.IsEmpty());
 
 	m_Gitdir = g_AdminDirMap.GetWorktreeAdminDir(gitdir);
+
+	if (CGit::GetFileModifyTime(m_Gitdir + L"reftable\\tables.list", &m_LastModifyTimeRefTable, nullptr, &m_LastFileSizeRefTable) == 0)
+	{
+		m_RefTable = m_Gitdir + L"reftable\\tables.list";
+
+		CAutoRepository repo(m_Gitdir);
+		if (!repo)
+			return -1;
+
+		CAutoReference head;
+		if (const int ret = git_repository_head(head.GetPointer(), repo); ret == GIT_EUNBORNBRANCH)
+			return 0;
+		else if (ret < 0)
+			return -1;
+
+		m_Head = git_reference_target(head);
+
+		return ReadTree(repo, ignoreCase);
+	}
 
 	m_HeadFile = m_Gitdir;
 	m_HeadFile += L"HEAD";
@@ -524,7 +543,7 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 		CAutoFile href = OpenFile(m_HeadRefFile);
 
 		if (!href) // may be a reference in packed-refs file or unborn branch
-			return ReadHeadHashFromPackedRefs(gitdir, svBuffer);
+			return ReadHeadHashFromPackedRefs(gitdir, svBuffer, ignoreCase);
 
 		char bufferHash[2 * GIT_HASH_SIZE + 8]; // read more chars than required for SHA-1 so that we can detect whether we only read a partial hash/string
 		DWORD sizeHash = 0;
@@ -548,11 +567,23 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 	if (!isOK)
 		return -1;
 
-	return 0;
+	return ReadTree(ignoreCase);
 }
 
 bool CGitHeadFileList::CheckHeadUpdate() const
 {
+	if (!m_RefTable.IsEmpty())
+	{
+		__int64 mtime = 0, size = -1;
+		if (CGit::GetFileModifyTime(m_RefTable, &mtime, nullptr, &size))
+			return true;
+
+		if (PathFileExists(m_RefTable + L".lock"))
+			return false;
+
+		return mtime != m_LastModifyTimeRefTable || size != m_LastFileSizeRefTable;
+	}
+
 	if (this->m_HeadFile.IsEmpty())
 		return true;
 
@@ -631,16 +662,16 @@ int CGitHeadFileList::ReadTreeRecursive(git_repository& repo, const git_tree* tr
 	return 0;
 }
 
+int CGitHeadFileList::ReadTree(const bool ignoreCase)
+{
+	CAutoRepository repository{m_Gitdir};
+	return ReadTree(repository, ignoreCase);
+}
+
 // ReadTree is/must only be executed on an empty list
-int CGitHeadFileList::ReadTree(bool ignoreCase)
+int CGitHeadFileList::ReadTree(CAutoRepository& repository, const bool ignoreCase)
 {
 	ATLASSERT(empty());
-
-	// unborn branch
-	if (m_Head.IsEmpty())
-		return 0;
-
-	CAutoRepository repository(m_Gitdir);
 	CAutoCommit commit;
 	CAutoTree tree;
 	bool ret = repository;
@@ -1075,7 +1106,7 @@ SHARED_TREE_PTR CGitHeadFileMap::CheckHeadAndUpdate(const CString& gitdir, bool 
 		return ptr;
 
 	auto newPtr = std::make_shared<CGitHeadFileList>();
-	if (newPtr->ReadHeadHash(gitdir) || newPtr->ReadTree(ignoreCase))
+	if (newPtr->ReadHeadHashAndTree(gitdir, ignoreCase))
 	{
 		SafeClear(gitdir);
 		return {};

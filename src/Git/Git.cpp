@@ -386,15 +386,64 @@ void CGit::StringAppend(CString& str, const std::string_view append, int code)
 // Checkes whether ref is an unborn branch
 int CGit::IsUnbornBranch(const CString& ref)
 {
+	if (m_IsUseLibGit2)
+	{
+		CAutoRepository repo(m_CurrentDir);
+		if (!repo)
+			return -1;
+
+		if (const int ret = git_repository_head_unborn(repo); ret == 0)
+			return 0;
+		else if (ret < 0)
+			return -1;
+
+		if (ref.IsEmpty() || ref == L"HEAD")
+			return 1;
+
+		CAutoReference head;
+		if (git_reference_lookup(head.GetPointer(), repo, "HEAD") < 0)
+			return -1;
+		ATLASSERT(git_reference_type(head) == GIT_REFERENCE_SYMBOLIC); // detached HEAD is already checked for above
+
+		CString currentBranch = CUnicodeUtils::GetUnicode(git_reference_symbolic_target(head));
+		return ref == StripRefName(currentBranch) || currentBranch == ref;
+	}
+
 	if (ref.IsEmpty() || ref == L"HEAD")
 		return IsInitRepos();
-	CString currentBranch;
-	const int ret = GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch);
-	if (ret < 0)
-		return ret;
-	if (ref == currentBranch || currentBranch == StripRefName(ref))
+
+	CString currentBranch, error;
+	const int ret = Run(L"git.exe symbolic-ref --short -q HEAD", &currentBranch, &error, CP_UTF8);
+	currentBranch.TrimRight();
+	if (ret != 0 && ret != 1)
+		return -1;
+	if (ret == 1 ||ref == currentBranch || currentBranch == StripRefName(ref))
 		return IsInitRepos();
-	return false;
+	return 0;
+}
+
+std::expected<bool, CString> CGit::IsDetachedHead()
+{
+	if (m_IsUseLibGit2)
+	{
+		CAutoRepository repo(m_CurrentDir);
+		if (!repo)
+			return std::unexpected(GetLibGit2LastErr());
+
+		const int ret = git_repository_head_detached(repo);
+		if (ret < 0)
+			return std::unexpected(GetLibGit2LastErr());
+
+		return ret == 1;
+	}
+
+	CString error;
+	const int ret = Run(L"git.exe symbolic-ref -q HEAD", nullptr, &error, CP_UTF8);
+	if (ret == 1) // "status 1 if the requested name is not a symbolic ref", but HEAD must exist in repo, hence, HEAD is detached
+		return true;
+	else if (ret == 0)
+		return false;
+	return error;
 }
 
 // Checks if we have an orphaned HEAD
@@ -839,14 +888,49 @@ int CGit::ApplyPatchToIndexReverse(const CString& patchPath, CString* out)
 	return Run(cmd, out, CP_UTF8);
 }
 
-CString CGit::GetCurrentBranch(bool fallback)
+std::expected<CString, CString> CGit::GetCurrentBranch(CAutoRepository& repo, bool fullRef /* false*/)
 {
-	CString output;
-	const int result = GetCurrentBranchFromFile(m_CurrentDir, output, fallback);
-	if (result != 0 && ((result == 1 && !fallback) || result != 1))
-		return L"(no branch)";
-	else
-		return output;
+	CAutoReference head;
+	if (git_reference_lookup(head.GetPointer(), repo, "HEAD") < 0)
+		return std::unexpected(GetLibGit2LastErr());
+
+	if (git_reference_type(head) != GIT_REFERENCE_SYMBOLIC) // detached HEAD
+		return {};
+
+	constexpr std::string_view prefix = "refs/heads/";
+	std::string_view name(git_reference_symbolic_target(head));
+	if (!name.starts_with(prefix))
+		return std::unexpected(L"HEAD points to invalid reference");
+
+	if (int valid = 0; git_reference_name_is_valid(&valid, name.data()) < 0 || !valid)
+		return std::unexpected(L"HEAD points to invalid reference name");
+
+	return CUnicodeUtils::GetUnicode(fullRef ? name : name.substr(prefix.size()));
+}
+
+std::expected<CString, CString> CGit::GetCurrentBranch(bool fullRef /* false*/)
+{
+	if (m_IsUseLibGit2)
+	{
+		CAutoRepository repo(m_CurrentDir);
+		if (!repo)
+			return std::unexpected(GetLibGit2LastErr());
+		return GetCurrentBranch(repo);
+	}
+
+	CString output, error;
+	const int ret = Run(L"git.exe symbolic-ref -q HEAD", &output, &error, CP_UTF8);
+	if (ret == 1) // "status 1 if the requested name is not a symbolic ref", but HEAD must exist in repo, hence, HEAD is detached
+		return {};
+	if (ret != 0)
+		return std::unexpected(error);
+
+	if (!CStringUtils::StartsWith(output, L"refs/heads/"))
+		return std::unexpected(L"HEAD points to invalid reference");
+
+	output.TrimRight();
+
+	return fullRef ? output : output.Mid(static_cast<int>(strlen("refs/heads/")));
 }
 
 void CGit::GetRemoteTrackedBranch(const CString& localBranch, CString& pullRemote, CString& pullBranch)
@@ -865,10 +949,8 @@ void CGit::GetRemoteTrackedBranch(const CString& localBranch, CString& pullRemot
 
 void CGit::GetRemoteTrackedBranchForHEAD(CString& remote, CString& branch)
 {
-	CString refName;
-	if (GetCurrentBranchFromFile(m_CurrentDir, refName))
-		return;
-	GetRemoteTrackedBranch(StripRefName(refName), remote, branch);
+	CString refName = g_Git.GetCurrentBranch().value_or(L"");
+	GetRemoteTrackedBranch(refName, remote, branch);
 }
 
 void CGit::GetRemotePushBranch(const CString& localBranch, CString& pushRemote, CString& pushBranch)
@@ -923,77 +1005,6 @@ CString CGit::StripRefName(CString refName)
 	else if (CStringUtils::StartsWith(refName, L"refs/"))
 		refName = refName.Mid(static_cast<int>(wcslen(L"refs/")));
 	return refName.TrimRight();
-}
-
-int CGit::GetCurrentBranchFromFile(const CString &sProjectRoot, CString &sBranchOut, bool fallback)
-{
-	// read current branch name like git-gui does, by parsing the .git/HEAD file directly
-	// also see GitIndex.cpp
-
-	if ( sProjectRoot.IsEmpty() )
-		return -1;
-
-	CString sDotGitPath;
-	if (!GitAdminDir::GetWorktreeAdminDirPath(sProjectRoot, sDotGitPath))
-		return -1;
-
-	CString sHeadFile = sDotGitPath + L"HEAD";
-
-	CAutoFILE pFile = _wfsopen(sHeadFile.GetString(), L"r", SH_DENYWR);
-	if (!pFile)
-		return -1;
-
-	constexpr size_t size = 64 * 1024; // JGit has a limit of 4 KiB
-	const auto buffer = std::make_unique_for_overwrite<char[]>(size);
-	const size_t length = fread(buffer.get(), sizeof(char), size, pFile);
-
-	std::string_view svBuffer{ buffer.get(), length };
-	CStringUtils::TrimRight(svBuffer);
-
-	constexpr std::string_view refPrefix = "ref: "; // same check as in libgit2 and in JGit
-	if (svBuffer.starts_with(refPrefix))
-	{
-		if (length == size)
-			return -1; // possibly truncated ref
-
-		svBuffer.remove_prefix(refPrefix.size());
-		constexpr std::string_view refsHeadsPrefix = "refs/heads/";
-		if (!svBuffer.starts_with(refsHeadsPrefix))
-			return -1;
-
-		const std::string refString{ svBuffer }; // we need a NUL-terminated string
-		int valid = 0;
-		if (git_reference_name_is_valid(&valid, refString.data()) < 0 || !valid)
-			return -1;
-
-		//# We're on a branch.  It might not exist.  But
-		//# HEAD looks good enough to be a branch.
-		sBranchOut = CUnicodeUtils::GetUnicode(svBuffer.substr(refsHeadsPrefix.size()));
-
-		if ( sBranchOut.IsEmpty() )
-			return -1;
-	}
-	else if (fallback)
-	{
-		if (svBuffer.size() < 2 * GIT_HASH_SIZE || svBuffer.size() > 2 * GIT_HASH_SIZE && (svBuffer[2 * GIT_HASH_SIZE] != '\t' && svBuffer[2 * GIT_HASH_SIZE] != ' ' && svBuffer[2 * GIT_HASH_SIZE] != '\r' && svBuffer[2 * GIT_HASH_SIZE] != '\n'))
-			return -1;
-		bool ok = false;
-		CGitHash hash = CGitHash::FromHexStr(svBuffer.substr(0, 2 * GIT_HASH_SIZE), &ok);
-		if (ok)
-			sBranchOut = hash.ToString();
-		else
-			return -1;
-		return 1;
-	}
-	else
-	{
-		//# Assume this is a detached head.
-		sBranchOut = L"HEAD";
-
-		return 1;
-	}
-
-	return 0;
 }
 
 CGit::ArgvData CGit::VectorToARGV(const std::vector<std::string>& args)
@@ -1352,7 +1363,7 @@ int CGit::GetHash(CGitHash &hash, const CString& friendname)
 		CString cmd;
 		try
 		{
-			cmd.Format(L"git.exe rev-parse --verify --end-of-options %s", static_cast<LPCWSTR>(CGit::QuoteParameter(branch)));
+			cmd.Format(L"git.exe rev-parse --verify --quiet --end-of-options %s", static_cast<LPCWSTR>(CGit::QuoteParameter(branch)));
 		}
 		catch (illegal_git_parameter& e)
 		{
@@ -1364,11 +1375,8 @@ int CGit::GetHash(CGitHash &hash, const CString& friendname)
 		hash = CGitHash::FromHexStr(gitLastErr.Trim());
 		if (ret == 0)
 			gitLastErr.Empty();
-		else if (friendname == L"HEAD") // special check for unborn branch
+		else if (ret == 1 && friendname == L"HEAD") // unborn branch
 		{
-			CString currentbranch;
-			if (GetCurrentBranchFromFile(m_CurrentDir, currentbranch))
-				return -1;
 			gitLastErr.Empty();
 			return 0;
 		}
@@ -1811,9 +1819,12 @@ int CGit::GetBranchList(STRING_VECTOR &list, int *current, BRANCH_TYPE type, boo
 				cur = branch;
 
 				// check whether HEAD is detached
-				CString currentHead;
-				if (branch[0] == L'(' && GetCurrentBranchFromFile(m_CurrentDir, currentHead) == 1)
+				if (branch[0] == L'(' && branch.Find(L' ') != -1)
 				{
+#ifdef _DEBUG
+					const auto ret = IsDetachedHead();
+					ASSERT(ret.has_value() && ret.value());
+#endif
 					headIsDetached = true;
 					return;
 				}
@@ -1945,8 +1956,14 @@ int CGit::GetRefsCommitIsOn(STRING_VECTOR& list, const CGitHash& hash, bool incl
 				{
 					branch = branch.Mid(static_cast<int>(wcslen(L"* ")));
 					CString currentHead;
-					if (branch[0] == L'(' && GetCurrentBranchFromFile(m_CurrentDir, currentHead) == 1)
+					if (branch[0] == L'(' && branch.Find(L' ') != -1)
+					{
+#ifdef _DEBUG
+						const auto ret = IsDetachedHead();
+						ASSERT(ret.has_value() && ret.value());
+#endif
 						return;
+					}
 				}
 				else if (lineA[0] == '+')
 					branch = branch.Mid(static_cast<int>(wcslen(L"+ ")));

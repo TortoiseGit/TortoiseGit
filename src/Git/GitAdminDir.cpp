@@ -110,7 +110,7 @@ bool GitAdminDir::HasAdminDir(const CString& path, bool bDir, CString* ProjectTo
 			if (!PathFileExists(adminDir + L"\\HEAD") || !PathFileExists(adminDir + L"\\config"))
 				return false;
 
-			if (!PathFileExists(adminDir + L"\\objects\\") || !PathFileExists(adminDir + L"\\refs\\") || !PathIsDirectory(adminDir + L"\\refs\\heads")) // ".git/refs/heads" is a file when reftable-format is used
+			if (!PathFileExists(adminDir + L"\\objects\\") || !PathFileExists(adminDir + L"\\refs\\"))
 				return false;
 #endif
 
@@ -352,7 +352,7 @@ bool GitAdminDir::IsAdminDirPath(const WCHAR* path, const WCHAR** found)
 	return false;
 }
 
-bool GitAdminDir::IsBareRepo(const CString& path, bool* invalidFormat)
+bool GitAdminDir::IsBareRepo(const CString& path, bool* /*invalidFormat*/)
 {
 	if (path.IsEmpty())
 		return false;
@@ -372,12 +372,6 @@ bool GitAdminDir::IsBareRepo(const CString& path, bool* invalidFormat)
 
 	if (!PathFileExists(path + L"\\objects\\") || !PathFileExists(path + L"\\refs\\"))
 		return false;
-	if (!PathIsDirectory(path + L"\\refs\\heads")) // ".git/refs/heads" is a file when reftable-format is used
-	{
-		if (invalidFormat)
-			*invalidFormat = true;
-		return false;
-	}
 
 	return true;
 }
