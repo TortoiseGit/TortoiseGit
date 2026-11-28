@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2008-2020, 2023-2025 - TortoiseGit
+// Copyright (C) 2008-2020, 2023-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -231,7 +231,7 @@ protected:
 			m_ChooseVersioinTags.SetList(data->tags);
 			m_ChooseVersioinTags.SetCurSel(0);
 			if (auto pCurrentBranch = m_pWin->GetDlgItem(IDC_CURRENTBRANCH); pCurrentBranch)
-				pCurrentBranch->SetWindowText(g_Git.GetCurrentBranch());
+				pCurrentBranch->SetWindowText(g_Git.GetCurrentBranch().transform([](const auto& name) { return name.IsEmpty() ? CString(L"(detached)") : name; }).value_or(L"(error retrieving current branch)"));
 		}
 
 		m_RadioBranch.EnableWindow(TRUE);

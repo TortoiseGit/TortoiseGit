@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2022, 2025 - TortoiseGit
+// Copyright (C) 2022, 2025-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -81,7 +81,7 @@ BOOL CCreateWorktreeDlg::OnInitDialog()
 	auto pHead = GetDlgItem(IDC_RADIO_HEAD);
 	CString HeadText;
 	pHead->GetWindowText(HeadText);
-	pHead->SetWindowText(HeadText + " (" + g_Git.GetCurrentBranch() + ")");
+	pHead->SetWindowText(HeadText + " (" + g_Git.GetCurrentBranch().transform([](const auto& name) { return name.IsEmpty() ? CString(L"detached") : name; }).value_or(L"error retrieving current branch") + ")");
 
 	AdjustControlSize(IDC_RADIO_HEAD);
 	AdjustControlSize(IDC_RADIO_BRANCH);

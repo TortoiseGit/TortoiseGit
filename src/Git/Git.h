@@ -26,6 +26,7 @@
 #include "StringUtils.h"
 #include "PathUtils.h"
 #include <format>
+#include <expected>
 
 #define REG_MSYSGIT_PATH L"Software\\TortoiseGit\\MSysGit"
 #define REG_SYSTEM_GITCONFIGPATH L"Software\\TortoiseGit\\SystemConfig"
@@ -423,12 +424,13 @@ public:
 	CString GetUserEmail();
 	CString GetCommitterName();
 	CString GetCommitterEmail();
-	CString GetCurrentBranch(bool fallback = false);
+	/** Returns branch name or empty on detached HEAD */
+	static std::expected<CString, CString> GetCurrentBranch(CAutoRepository& repo, bool fullRef = false);
+	/** Returns branch name or empty on detached HEAD */
+	std::expected<CString, CString> GetCurrentBranch(bool fullRef = false);
 	void GetRemoteTrackedBranch(const CString& localBranch, CString& remote, CString& branch);
 	void GetRemoteTrackedBranchForHEAD(CString& remote, CString& branch);
 	void GetRemotePushBranch(const CString& localBranch, CString& pushRemote, CString& pushBranch);
-	// read current branch name from HEAD file, returns 0 on success, -1 on failure, 1 detached (branch name "HEAD" returned)
-	static int GetCurrentBranchFromFile(const CString &sProjectRoot, CString &sBranchOut, bool fallback = false);
 	/**
 	Use this method only when the HEAD is exist.
 	*/
@@ -557,6 +559,7 @@ public:
 	static void StringAppend(CString& str, const std::string_view, int code = CP_UTF8);
 
 	int IsUnbornBranch(const CString& ref);
+	std::expected<bool, CString> IsDetachedHead();
 	/**
 	Checks if HEAD points to an unborn branch
 	This method assumes, that we already know that we are in a working tree.

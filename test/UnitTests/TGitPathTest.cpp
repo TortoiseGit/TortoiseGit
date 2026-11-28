@@ -2348,7 +2348,7 @@ TEST(CTGitPath, GetAbbreviatedRename)
 	EXPECT_STREQ(L"D/F/{ => F}/E", test.GetAbbreviatedRename());
 }
 
-TEST(CTGitPath, HashStashDir)
+static void HasStashDirTest(const bool reftable)
 {
 	CAutoTempDir tmpDir;
 
@@ -2360,7 +2360,9 @@ TEST(CTGitPath, HashStashDir)
 	path.SetFromWin(tmpDir.GetTempDir());
 
 	CAutoRepository repo;
-	ASSERT_TRUE(git_repository_init(repo.GetPointer(), CUnicodeUtils::GetUTF8(tmpDir.GetTempDir()), false) == 0);
+	git_repository_init_options opts = GIT_REPOSITORY_INIT_OPTIONS_INIT;
+	opts.refdb_type = reftable ? GIT_REFDB_REFTABLE : GIT_REFDB_FILES;
+	ASSERT_TRUE(git_repository_init_ext(repo.GetPointer(), CUnicodeUtils::GetUTF8(tmpDir.GetTempDir()), &opts) == 0);
 	// "git commit" follows and requires user to be set
 	CString configFile = tmpDir.GetTempDir() + L"\\.git\\config";
 	CString text;
@@ -2389,18 +2391,38 @@ TEST(CTGitPath, HashStashDir)
 	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe stash clear");
 	EXPECT_FALSE(path.HasStashDir());
 
+	if (reftable)
+		return;
+
 	file = tmpDir.GetTempDir() + L"\\.git\\packed-refs";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, L"# pack-refs with: peeled fully-peeled\nf3a76c72d89aebd63a0346dd92ecafecdc780822 refs/stashNotReal\n"));
 	EXPECT_FALSE(path.HasStashDir());
+}
+
+TEST(CTGitPath, HashStashDir)
+{
+	HasStashDirTest(false);
+}
+
+TEST(CTGitPath, HashStashDir_Reftable)
+{
+	HasStashDirTest(true);
 }
 
 class CTGitPathWithTestRepoFixture : public CBasicGitWithTestRepoFixture
 {
 };
 
-INSTANTIATE_TEST_SUITE_P(CTGitPath, CTGitPathWithTestRepoFixture, testing::Values(LIBGIT2), GitBackendName);
+class CTGitPathWithTestReftableRepoFixture : public CBasicGitWithTestRepoFixture
+{
+public:
+	CTGitPathWithTestReftableRepoFixture() : CBasicGitWithTestRepoFixture(L"git-repo1.reftable") {};
+};
 
-TEST_P(CTGitPathWithTestRepoFixture, RepositoryStateChecks)
+INSTANTIATE_TEST_SUITE_P(CTGitPath, CTGitPathWithTestRepoFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(CTGitPath, CTGitPathWithTestReftableRepoFixture, testing::Values(LIBGIT2), GitBackendName);
+
+static void RepositoryStateChecks(CGit& m_Git)
 {
 	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard forconflict");
 
@@ -2478,6 +2500,16 @@ TEST(CTGitPath, RepositoryStateChecks_NoRepository)
 	EXPECT_FALSE(path.IsCherryPickActive());
 	EXPECT_FALSE(path.IsMergeActive());
 	EXPECT_FALSE(path.IsWCRoot());
+}
+
+TEST_P(CTGitPathWithTestRepoFixture, RepositoryStateChecks)
+{
+	RepositoryStateChecks(m_Git);
+}
+
+TEST_P(CTGitPathWithTestReftableRepoFixture, IsXActive)
+{
+	RepositoryStateChecks(m_Git);
 }
 
 class MockCTGitPath : public CTGitPath

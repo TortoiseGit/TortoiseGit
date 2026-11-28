@@ -493,7 +493,10 @@ protected:
 			MessageBox(g_Git.GetGitLastErr(L"Could not get all refs."), L"TortoiseGit", MB_ICONERROR);
 		m_HashMap = newHashMap;
 
-		m_CurrentBranch=g_Git.GetCurrentBranch();
+		const auto currentBranch = g_Git.GetCurrentBranch();
+		if (!currentBranch)
+			MessageBox(L"Could not get current branch: " + currentBranch.error(), L"TortoiseGit", MB_ICONERROR);
+		m_CurrentBranch = currentBranch.value_or(L"");
 
 		if (g_Git.GetHash(m_HeadHash, L"HEAD"))
 		{

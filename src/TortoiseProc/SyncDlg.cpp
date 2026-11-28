@@ -323,8 +323,11 @@ void CSyncDlg::OnBnClickedButtonPull()
 			if (git_repository_config(config.GetPointer(), repo))
 				break;
 
+			const auto currentBranch = g_Git.GetCurrentBranch(repo);
+			if (!currentBranch || currentBranch->IsEmpty())
+				break;
 			// branch.<name>.rebase overrides pull.rebase
-			if (config.GetBOOL(L"branch." + g_Git.GetCurrentBranch() + L".rebase", m_iPullRebase) == GIT_ENOTFOUND)
+			if (config.GetBOOL(L"branch." + currentBranch.value() + L".rebase", m_iPullRebase) == GIT_ENOTFOUND)
 			{
 				if (config.GetBOOL(L"pull.rebase", m_iPullRebase) == GIT_ENOTFOUND)
 					break;
@@ -342,7 +345,7 @@ void CSyncDlg::OnBnClickedButtonPull()
 			else
 			{
 				CString value;
-				config.GetString(L"branch." + g_Git.GetCurrentBranch() + L".rebase", value);
+				config.GetString(L"branch." + currentBranch.value() + L".rebase", value);
 				if (value == L"merges")
 				{
 					m_iPullRebase = 2;

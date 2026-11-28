@@ -1375,9 +1375,9 @@ void CLogDlg::OnContextMenu(CWnd* pWnd, CPoint point)
 		popup.AppendMenuIcon(++cnt, IDS_MENUREFBROWSE);
 		popup.SetDefaultItem(cnt);
 		CString head = L"HEAD";
-		CString curBranch = g_Git.GetCurrentBranch();
-		if (!curBranch.IsEmpty())
-			head.AppendFormat(L" -> \"%s\"", static_cast<LPCWSTR>(curBranch));
+		const auto curBranch = g_Git.GetCurrentBranch();
+		if (!curBranch.value_or(L"").IsEmpty())
+			head.AppendFormat(L" -> \"%s\"", static_cast<LPCWSTR>(*curBranch));
 		popup.AppendMenuIcon(++cnt, head);
 		CGitHash fetchHead;
 		g_Git.GetHash(fetchHead, g_Git.FixBranchName(L"FETCH_HEAD"));
@@ -1416,7 +1416,7 @@ void CLogDlg::OnContextMenu(CWnd* pWnd, CPoint point)
 		m_AllBranchType = AllBranchType::None;
 		if (cmd == 2)
 		{
-			SetRange(g_Git.GetCurrentBranch(true));
+			SetRange((!curBranch || curBranch->IsEmpty()) ? CString(L"HEAD") : *curBranch);
 		}
 		else if (cmd == 3)
 		{
@@ -3318,8 +3318,10 @@ void CLogDlg::ShowStartRef()
 	CString showStartRef = m_LogList.GetRange();
 	if (showStartRef.IsEmpty() || showStartRef == L"HEAD")
 	{
-		if (CGit::GetCurrentBranchFromFile(g_Git.m_CurrentDir, showStartRef, false) != 0)
+		if (const auto currentBranch = g_Git.GetCurrentBranch(); !currentBranch || currentBranch->IsEmpty())
 			showStartRef.LoadString(IDS_PROC_LOG_NOBRANCH);
+		else
+			showStartRef = *currentBranch;
 	}
 
 	showStartRef = g_Git.StripRefName(showStartRef);

@@ -439,10 +439,8 @@ void CBrowseRefsDlg::Refresh(CString selectRef)
 	{
 		if (selectRef == L"HEAD")
 		{
-			if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, selectRef))
-				selectRef = L"refs/heads";
-			else
-				selectRef = L"refs/heads/" + selectRef;
+			const auto currentBranch = g_Git.GetCurrentBranch(true);
+			selectRef = (currentBranch && !currentBranch->IsEmpty()) ? *currentBranch : CString(L"refs/heads");
 		}
 	}
 	else
@@ -980,10 +978,10 @@ void CBrowseRefsDlg::ShowContextMenu(CPoint point, HTREEITEM hTreePos, VectorPSh
 		bAddSeparator = false;
 		if (m_bHasWC && bIsCommit)
 		{
-			CString str;
-			if (selectedLeafs[0]->GetRefName() != L"refs/heads/" + g_Git.GetCurrentBranch())
+			if (const auto branch = g_Git.GetCurrentBranch(true); branch && selectedLeafs[0]->GetRefName() != branch)
 			{
-				str.Format(IDS_LOG_POPUP_MERGEREV, static_cast<LPCWSTR>(g_Git.GetCurrentBranch()));
+				CString str;
+				str.Format(IDS_LOG_POPUP_MERGEREV, static_cast<LPCWSTR>(*branch));
 				popupMenu.AppendMenuIcon(eCmd_Merge, str, IDI_MERGE);
 			}
 			popupMenu.AppendMenuIcon(eCmd_Switch, IDS_SWITCH_TO_THIS, IDI_SWITCH);
@@ -1726,7 +1724,24 @@ void CBrowseRefsDlg::SetFilterCueText()
 
 void CBrowseRefsDlg::OnBnClickedCurrentbranch()
 {
-	m_pickedRef = g_Git.GetCurrentBranch(true);
+	const auto currentBranch = g_Git.GetCurrentBranch();
+	if (!currentBranch)
+	{
+		MessageBox(currentBranch.error(), L"TortoiseGit", MB_ICONERROR);
+		return;
+	}
+	if (currentBranch->IsEmpty())
+	{
+		CGitHash hash;
+		if (g_Git.GetHash(hash, L"HEAD"))
+		{
+			MessageBox(g_Git.GetGitLastErr(L"Could not get HEAD hash."), L"TortoiseGit", MB_ICONERROR);
+			return;
+		}
+		m_pickedRef = hash.ToString();
+	}
+	else
+		m_pickedRef = *currentBranch;
 	m_bPickedRefSet = true;
 	OnOK();
 }

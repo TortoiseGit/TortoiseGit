@@ -463,15 +463,15 @@ void CDirectoryWatcher::WorkerThread()
 									if (reinterpret_cast<ULONG_PTR>(pnotify) - reinterpret_cast<ULONG_PTR>(pdi->m_Buffer) > READ_DIR_CHANGE_BUFFER_SIZE)
 										break;
 
-									if ((pnotify->Action == FILE_ACTION_ADDED || pnotify->Action == FILE_ACTION_RENAMED_NEW_NAME) && (wcsstr(pFound, L"index.lock") || wcsstr(pFound, L"HEAD.lock")))
+									if ((pnotify->Action == FILE_ACTION_ADDED || pnotify->Action == FILE_ACTION_RENAMED_NEW_NAME) && (wcsstr(pFound, L"index.lock") || wcsstr(pFound, L"HEAD.lock") || wcsstr(pFound, L"tables.list.lock")))
 									{
 										// Lock got added, block path from crawling.
 										CTGitPath path = g_AdminDirMap.GetWorkingCopy(CTGitPath(buf).GetContainingDirectory().GetWinPathString());
 										CGitStatusCache::Instance().BlockPath(path);
 									}
 									else if (
-										((pnotify->Action == FILE_ACTION_REMOVED || pnotify->Action == FILE_ACTION_RENAMED_OLD_NAME) && (wcsstr(pFound, L"index.lock") || wcsstr(pFound, L"HEAD.lock"))) ||
-										(pnotify->Action == FILE_ACTION_MODIFIED && ((wcsstr(pFound, L"index") && !wcsstr(pFound, L"index.lock")) || (wcsstr(pFound, L"HEAD") && !wcsstr(pFound, L"HEAD.lock"))))
+										((pnotify->Action == FILE_ACTION_REMOVED || pnotify->Action == FILE_ACTION_RENAMED_OLD_NAME) && (wcsstr(pFound, L"index.lock") || wcsstr(pFound, L"HEAD.lock") || wcsstr(pFound, L"tables.list.lock"))) ||
+										(pnotify->Action == FILE_ACTION_MODIFIED && ((wcsstr(pFound, L"index") && !wcsstr(pFound, L"index.lock")) || (wcsstr(pFound, L"HEAD") && !wcsstr(pFound, L"HEAD.lock")) || (wcsstr(pFound, L"tables.list") && !wcsstr(pFound, L"tables.list.lock"))))
 										)
 									{
 										// Lock got removed. Set timeout of block to BLOCK_PATH_WAIT_AFTER_UNLOCK seconds.

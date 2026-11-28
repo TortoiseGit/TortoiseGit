@@ -183,7 +183,7 @@ UINT CChangedDlg::ChangedStatusThread()
 	if (m_pathList.GetCount() == 1)
 		bIsDirectory = m_pathList[0].IsDirectory() || m_pathList[0].IsEmpty(); // if it is empty it is g_Git.m_CurrentDir which is a directory
 
-	m_BranchLink.SetWindowText(L"<a>" + g_Git.GetCurrentBranch() + L"</a>");
+	m_BranchLink.SetWindowText(L"<a>" + g_Git.GetCurrentBranch().transform([](const auto& name) { return name.IsEmpty() ? CString(L"(detached HEAD)") : name; }).value_or(L"(error retrieving current branch)") + L"</a>");
 	SetDlgItemText(IDOK, CString(MAKEINTRESOURCE(IDS_MSGBOX_OK)));
 	DialogEnableWindow(IDC_REFRESH, TRUE);
 	DialogEnableWindow(IDC_SHOWUNVERSIONED, bIsDirectory);
