@@ -557,7 +557,7 @@ TEST_P(CGitAdminDirWithTestRepoFixture, HasAdminDir)
 
 TEST_P(CGitAdminDirWithReftableTestRepoFixture, HasAdminDir)
 {
-	EXPECT_FALSE(GitAdminDir::HasAdminDir(m_Dir.GetTempDir()));
+	EXPECT_TRUE(GitAdminDir::HasAdminDir(m_Dir.GetTempDir()));
 }
 
 TEST_P(CGitAdminDirWithTestRepoBareFixture, IsBareRepo)
@@ -567,5 +567,5 @@ TEST_P(CGitAdminDirWithTestRepoBareFixture, IsBareRepo)
 
 TEST_P(CGitAdminDirWithReftableTestRepoBareFixture, IsBareRepo)
 {
-	EXPECT_FALSE(GitAdminDir::IsBareRepo(m_Dir.GetTempDir()));
+	EXPECT_TRUE(GitAdminDir::IsBareRepo(m_Dir.GetTempDir()));
 }

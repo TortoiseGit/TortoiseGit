@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2008-2017, 2019-2021, 2024-2025 - TortoiseGit
+// Copyright (C) 2008-2017, 2019-2021, 2024-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -119,7 +119,7 @@ BOOL CCreateBranchTagDlg::OnInitDialog()
 	CWnd* pHead = GetDlgItem(IDC_RADIO_HEAD);
 	CString HeadText;
 	pHead->GetWindowText( HeadText );
-	pHead->SetWindowText( HeadText + " (" + g_Git.GetCurrentBranch() + ")");
+	pHead->SetWindowText(HeadText + " (" + g_Git.GetCurrentBranch().transform([](const auto& name) { return name.IsEmpty() ? CString(L"detached") : name; }).value_or(L"error retrieving current branch") + ")");
 
 	AdjustControlSize(IDC_RADIO_BRANCH);
 	AdjustControlSize(IDC_RADIO_TAGS);
@@ -177,7 +177,7 @@ void CCreateBranchTagDlg::OnBnClickedOk()
 	}
 	if (!m_bForce && g_Git.BranchTagExists(m_BranchTagName, !m_bIsTag))
 	{
-		if (!m_bIsTag && g_Git.GetCurrentBranch(true) == m_BranchTagName)
+		if (!m_bIsTag && g_Git.GetCurrentBranch() == m_BranchTagName)
 		{
 			ShowEditBalloon(IDC_BRANCH_TAG, CString(MAKEINTRESOURCE(IDS_B_CANNOTFORCECURRENT)), CString(MAKEINTRESOURCE(IDS_WARN_WARNING)));
 			return;

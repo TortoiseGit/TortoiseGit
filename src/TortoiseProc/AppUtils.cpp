@@ -1283,8 +1283,8 @@ bool CAppUtils::PerformSwitch(HWND hWnd, const CString& ref, bool bForce /* fals
 		return false;
 	}
 
-	CString currentBranch;
-	const bool hasBranch = CGit::GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch) == 0;
+	const auto currentBranch = g_Git.GetCurrentBranch();
+	const bool hasBranch = currentBranch && !currentBranch->IsEmpty();
 	progress.m_PostCmdCallback = [&](DWORD status, PostCmdList& postCmdList)
 	{
 		if (!status)
@@ -1300,11 +1300,9 @@ bool CAppUtils::PerformSwitch(HWND hWnd, const CString& ref, bool bForce /* fals
 				});
 			}
 			if (hasBranch)
-				postCmdList.emplace_back(IDI_MERGE, IDS_MENUMERGE, [&]{ Merge(hWnd, &currentBranch); });
+				postCmdList.emplace_back(IDI_MERGE, IDS_MENUMERGE, [&] { Merge(hWnd, &*currentBranch); });
 
-
-			CString newBranch;
-			if (!CGit::GetCurrentBranchFromFile(g_Git.m_CurrentDir, newBranch))
+			if (const auto isDetached = g_Git.IsDetachedHead(); isDetached.value_or(false)) // check whether we're on a branch after switch/checkout
 				postCmdList.emplace_back(IDI_PULL, IDS_MENUPULL, [&hWnd]{ Pull(hWnd); });
 
 			postCmdList.emplace_back(IDI_COMMIT, IDS_MENUCOMMIT, [&]{
@@ -2322,14 +2320,11 @@ bool DoPull(HWND hWnd, const CString& url, bool bAutoLoad, BOOL bFetchTags, bool
 			g_Git.GetRemoteList(remotes);
 			if (std::find(remotes.begin(), remotes.end(), url) != remotes.end())
 			{
-				CString currentBranch;
-				if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch))
-					currentBranch.Empty();
 				CString remoteRef = L"remotes/" + url + L"/" + remoteBranchName;
-				if (!currentBranch.IsEmpty() && remoteBranchName.IsEmpty())
+				if (remoteBranchName.IsEmpty())
 				{
 					CString pullRemote, pullBranch;
-					g_Git.GetRemoteTrackedBranch(currentBranch, pullRemote, pullBranch);
+					g_Git.GetRemoteTrackedBranchForHEAD(pullRemote, pullBranch);
 					if (!pullRemote.IsEmpty() && !pullBranch.IsEmpty())
 						remoteRef = L"remotes/" + pullRemote + L"/" + pullBranch;
 				}
@@ -2516,16 +2511,10 @@ static bool DoFetch(HWND hWnd, const CString& url, const bool fetchAllRemotes, c
 				upstream.Empty();
 				if (remoteBranch.IsEmpty()) // pulldlg might clear remote branch if its the default tracked branch
 				{
-					CString currentBranch;
-					if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch))
-						currentBranch.Empty();
-					if (!currentBranch.IsEmpty() && remoteBranch.IsEmpty())
-					{
-						CString pullRemote, pullBranch;
-						g_Git.GetRemoteTrackedBranch(currentBranch, pullRemote, pullBranch);
-						if (!pullRemote.IsEmpty() && !pullBranch.IsEmpty() && pullRemote == url) // pullRemote == url is just another safety-check and should not be needed
-							upstream = L"remotes/" + *it + L'/' + pullBranch;
-					}
+					CString pullRemote, pullBranch;
+					g_Git.GetRemoteTrackedBranchForHEAD(pullRemote, pullBranch);
+					if (!pullRemote.IsEmpty() && !pullBranch.IsEmpty() && pullRemote == url) // pullRemote == url is just another safety-check and should not be needed
+						upstream = L"remotes/" + *it + L'/' + pullBranch;
 				}
 				else
 					upstream = L"remotes/" + *it + L'/' + remoteBranch;

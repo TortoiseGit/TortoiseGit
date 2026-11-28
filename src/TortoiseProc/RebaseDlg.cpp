@@ -480,8 +480,12 @@ void CRebaseDlg::LoadBranchInfo()
 	m_BranchCtrl.SetList(list);
 	if (current >= 0)
 		m_BranchCtrl.SetCurSel(current);
-	else
-		m_BranchCtrl.AddString(g_Git.GetCurrentBranch(true));
+	else // detached HEAD (or error)
+	{
+		CGitHash hash;
+		if (g_Git.GetHash(hash, L"HEAD") == 0)
+			m_BranchCtrl.AddString(hash.ToString());
+	}
 	list.clear();
 	g_Git.GetBranchList(list, nullptr, CGit::BRANCH_ALL_F);
 	g_Git.GetTagList(list);
@@ -1035,7 +1039,6 @@ int CRebaseDlg::WriteReflog(CGitHash hash, const char* message)
 int CRebaseDlg::StartRebase()
 {
 	CString cmd,out;
-	m_OrigHEADBranch = g_Git.GetCurrentBranch(true);
 
 	m_OrigHEADHash.Empty();
 	if (g_Git.GetHash(m_OrigHEADHash, L"HEAD"))
@@ -1046,6 +1049,15 @@ int CRebaseDlg::StartRebase()
 	//Todo
 	//git symbolic-ref HEAD > "$DOTEST"/head-name 2> /dev/null ||
 	//		echo "detached HEAD" > "$DOTEST"/head-name
+
+	if (const auto currentBranch = g_Git.GetCurrentBranch().transform([&](const auto& name) { return name.IsEmpty() ? m_OrigHEADHash.ToString() : name; }); !currentBranch)
+	{
+		AddLogString(CString(MAKEINTRESOURCE(IDS_PROC_NOHEAD)));
+		AddLogString(currentBranch.error());
+		return -1;
+	}
+	else
+		m_OrigHEADBranch = *currentBranch;
 
 	cmd.Format(L"git.exe update-ref ORIG_HEAD %s", static_cast<LPCWSTR>(m_OrigHEADHash.ToString()));
 	if(g_Git.Run(cmd,&out,CP_UTF8))
@@ -2661,7 +2673,7 @@ void CRebaseDlg::OnBnClickedAbort()
 	else
 	{
 		CString cmd, out;
-		if (m_OrigHEADBranch != g_Git.GetCurrentBranch(true))
+		if (m_OrigHEADBranch != g_Git.GetCurrentBranch().transform([&](const auto& name) { return name.IsEmpty() ? m_OrigHEADHash.ToString() : name; }).value_or(L".invalid"))
 		{
 			if (g_Git.IsLocalBranch(m_OrigHEADBranch))
 				cmd.Format(L"git.exe checkout -f -B %s %s --", static_cast<LPCWSTR>(m_OrigHEADBranch), static_cast<LPCWSTR>(m_OrigHEADHash.ToString()));

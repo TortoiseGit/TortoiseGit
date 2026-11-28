@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2008-2017, 2019-2020, 2023-2024 - TortoiseGit
+// Copyright (C) 2008-2017, 2019-2020, 2023-2024, 2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -150,9 +150,7 @@ BOOL CMergeDlg::OnInitDialog()
 
 	if (m_initialRefName.IsEmpty())
 	{
-		CString currentBranch;
-		if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch))
-			currentBranch.Empty();
+		CString currentBranch = g_Git.GetCurrentBranch().value_or(L"");
 
 		CString pr, pb;
 		g_Git.GetRemotePushBranch(currentBranch, pr, pb);

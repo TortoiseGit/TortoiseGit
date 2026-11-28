@@ -183,27 +183,30 @@ struct CGitTreeItem
 class CGitHeadFileList : private std::vector<CGitTreeItem>
 {
 private:
-	int ReadHeadHashFromPackedRefs(const CString& gitdir, const std::string_view headRef);
+	int ReadHeadHashFromPackedRefs(const CString& gitdir, const std::string_view headRef, const bool ignoreCase);
 
 	__time64_t	m_LastModifyTimeHead = 0;
 	__time64_t	m_LastModifyTimeRef = 0;
 	__time64_t	m_LastModifyTimePackRef = 0;
+	__time64_t	m_LastModifyTimeRefTable = -1;
 
 	__int64		m_LastFileSizeHead = -1;
 	__int64		m_LastFileSizePackRef = -1;
+	__int64 m_LastFileSizeRefTable = -1;
 
 	CString		m_HeadRefFile;
 	CGitHash	m_Head;
 	CString		m_HeadFile;
 	CString		m_Gitdir;
 	CString		m_PackRefFile;
+	CString		m_RefTable;
 	bool		m_bRefFromPackRefFile = false;
+	bool		m_bRepoHasRefTable = false;
 
 public:
 	CGitHeadFileList() = default;
 
-	int ReadTree(bool ignoreCase);
-	int ReadHeadHash(const CString& gitdir);
+	int ReadHeadHashAndTree(const CString& gitdir, const bool ignoreCase);
 	bool CheckHeadUpdate() const;
 
 	using std::vector<CGitTreeItem>::begin;
@@ -219,6 +222,8 @@ public:
 #endif
 
 private:
+	int ReadTree(const bool ignoreCase);
+	int ReadTree(CAutoRepository& repo, const bool ignoreCase);
 	int ReadTreeRecursive(git_repository& repo, const git_tree* tree, const CString& base);
 };
 

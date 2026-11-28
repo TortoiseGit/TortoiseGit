@@ -109,3 +109,19 @@ inline testing::AssertionResult ExpectedFail(const char* expectedExpr, const std
 }
 #define EXPECT_EXPECTED_FAIL(expected) EXPECT_PRED_FORMAT1(ExpectedFail, expected)
 #define ASSERT_EXPECTED_FAIL(expected) ASSERT_PRED_FORMAT1(ExpectedFail, expected)
+
+inline testing::AssertionResult ExpectedStrEq(const char* expectedExpr, const char* actualExpr, const wchar_t* expected, const std::expected<CString, CString>& actual)
+{
+	if (!actual.has_value())
+	{
+		return testing::AssertionFailure()
+			<< "Expected: " << actualExpr << " contains the value:"
+			<< "\n  " << expectedExpr
+			<< "\nActual: unexpected error:"
+			<< "\n  " << actual.error();
+	}
+
+	return testing::internal::CmpHelperSTREQ(expectedExpr, actualExpr, expected, actual->GetString());
+}
+#define EXPECT_EXPECTED_STREQ(expected, actual) EXPECT_PRED_FORMAT2(ExpectedStrEq, expected, actual)
+#define ASSERT_EXPECTED_STREQ(expected, actual) ASSERT_PRED_FORMAT2(ExpectedStrEq, expected, actual)

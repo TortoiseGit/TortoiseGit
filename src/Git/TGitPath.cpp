@@ -758,68 +758,21 @@ bool CTGitPath::HasStashDir(const CString& dotGitPath) const
 	if (PathFileExists(dotGitPath + L"refs\\stash"))
 		return true;
 
-	CAutoFile hfile = CreateFile(dotGitPath + L"packed-refs", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-	if (!hfile)
-		return false;
-
-	LARGE_INTEGER fileSize;
-	if (!::GetFileSizeEx(hfile, &fileSize) || fileSize.QuadPart == 0 || fileSize.QuadPart >= INT_MAX)
-		return false;
-
-	auto buff = std::unique_ptr<char[]>(new (std::nothrow) char[fileSize.LowPart + 1]); // prevent default initialization and throwing on allocation error
-	if (!buff)
-		return false;
-	DWORD size = 0;
-	if (!ReadFile(hfile, buff.get(), fileSize.LowPart, &size, nullptr))
-		return false;
-	buff[fileSize.LowPart] = '\0';
-
-	if (size != fileSize.LowPart)
-		return false;
-
-	for (DWORD i = 0; i < fileSize.LowPart;)
+	CAutoRepository repo{ dotGitPath };
+	if (!repo)
 	{
-		if (buff[i] == '#' || buff[i] == '^')
-		{
-			while (buff[i] != '\n')
-			{
-				++i;
-				if (i == fileSize.LowPart)
-					break;
-			}
-			++i;
-		}
-
-		if (i >= fileSize.LowPart)
-			break;
-
-		while (buff[i] != ' ')
-		{
-			++i;
-			if (i == fileSize.LowPart)
-				break;
-		}
-
-		++i;
-		if (i >= fileSize.LowPart)
-			break;
-
-		if (i <= fileSize.LowPart - strlen("refs/stash") && (buff[i + strlen("refs/stash")] == '\n' || buff[i + strlen("refs/stash")] == '\0') && !strncmp("refs/stash", buff.get() + i, strlen("refs/stash")))
-			return true;
-		while (buff[i] != '\n')
-		{
-			++i;
-			if (i == fileSize.LowPart)
-				break;
-		}
-
-		while (buff[i] == '\n')
-		{
-			++i;
-			if (i == fileSize.LowPart)
-				break;
-		}
+		CTraceToOutputDebugString::Instance()(__FUNCTION__ ": Shell :: Open repository failed: %s\n", static_cast<LPCWSTR>(CGit::GetLibGit2LastErr()));
+		return false;
 	}
+
+	CAutoReference stash;
+	if (const int ret = git_reference_lookup(stash.GetPointer(), repo, "refs/stash"); ret == 0)
+		return true;
+	else if (ret == GIT_ENOTFOUND)
+		return false;
+	else
+		CTraceToOutputDebugString::Instance()(__FUNCTION__ ": Shell :: Could not look up refs/stash: %s\n", static_cast<LPCWSTR>(CGit::GetLibGit2LastErr()));
+
 	return false;
 }
 
