@@ -1,0 +1,175 @@
+From 6a02096ea1524f795f3b7d1ae0ea65b6e25abc71 Mon Sep 17 00:00:00 2001
+From: Konstantin Ostrovskii <4070730+Grinv@users.noreply.github.com>
+Date: Fri, 20 Nov 2026 09:15:20 +0800
+Subject: [PATCH] repository: read and write the shallow file in commondir
+
+git keeps the `shallow` file in the common directory, so all
+worktrees of a shallow repository share it. libgit2 read and wrote it
+in the worktree's gitdir instead, so a history walk in a linked
+worktree of a shallow clone failed with "object not found" at the
+shallow boundary. git_repository_is_shallow already looks in the
+common directory since #7322.
+
+Add GIT_REPOSITORY_ITEM_SHALLOW and use it when loading grafts,
+writing shallow roots and in git_repository_is_shallow. In-memory
+repositories no longer look for `shallow` in the current directory.
+---
+ include/git2/repository.h      |  1 +
+ src/libgit2/repository.c       | 12 +++----
+ tests/libgit2/grafts/shallow.c | 59 ++++++++++++++++++++++++++++++++++
+ tests/libgit2/repo/shallow.c   |  4 +--
+ 4 files changed, 68 insertions(+), 8 deletions(-)
+
+diff --git a/include/git2/repository.h b/include/git2/repository.h
+index 48ef84f01bc..005968384a8 100644
+--- a/include/git2/repository.h
++++ b/include/git2/repository.h
+@@ -531,6 +531,7 @@ typedef enum {
+ 	GIT_REPOSITORY_ITEM_MODULES,
+ 	GIT_REPOSITORY_ITEM_WORKTREES,
+ 	GIT_REPOSITORY_ITEM_WORKTREE_CONFIG,
++	GIT_REPOSITORY_ITEM_SHALLOW,
+ 	GIT_REPOSITORY_ITEM__LAST
+ } git_repository_item_t;
+ 
+diff --git a/src/libgit2/repository.c b/src/libgit2/repository.c
+index be1d52a6222..d55ad89b7a4 100644
+--- a/src/libgit2/repository.c
++++ b/src/libgit2/repository.c
+@@ -63,7 +63,8 @@ static const struct {
+ 	{ GIT_REPOSITORY_ITEM_COMMONDIR, GIT_REPOSITORY_ITEM_GITDIR, "logs", true },
+ 	{ GIT_REPOSITORY_ITEM_GITDIR, GIT_REPOSITORY_ITEM__LAST, "modules", true },
+ 	{ GIT_REPOSITORY_ITEM_COMMONDIR, GIT_REPOSITORY_ITEM_GITDIR, "worktrees", true },
+-	{ GIT_REPOSITORY_ITEM_GITDIR, GIT_REPOSITORY_ITEM_GITDIR, "config.worktree", false }
++	{ GIT_REPOSITORY_ITEM_GITDIR, GIT_REPOSITORY_ITEM_GITDIR, "config.worktree", false },
++	{ GIT_REPOSITORY_ITEM_COMMONDIR, GIT_REPOSITORY_ITEM_GITDIR, "shallow", false }
+ };
+ 
+ static int check_repositoryformatversion(int *version, git_config *config);
+@@ -950,7 +951,7 @@ static int load_grafts(git_repository *repo)
+ 
+ 	git_str_clear(&path);
+ 
+-	if ((error = git_str_joinpath(&path, repo->gitdir, "shallow")) < 0 ||
++	if ((error = git_repository__item_path(&path, repo, GIT_REPOSITORY_ITEM_SHALLOW)) < 0 ||
+ 	    (error = git_grafts_open_or_refresh(&repo->shallow_grafts, path.ptr, repo->oid_type)) < 0)
+ 		goto error;
+ 
+@@ -3956,7 +3957,7 @@ int git_repository__shallow_roots_write(git_repository *repo, git_oidarray *root
+ 	filebuf_hash = git_filebuf_hash_flags(git_oid_algorithm(repo->oid_type));
+ 	GIT_ASSERT(filebuf_hash);
+ 
+-	if ((error = git_str_joinpath(&path, repo->gitdir, "shallow")) < 0)
++	if ((error = git_repository__item_path(&path, repo, GIT_REPOSITORY_ITEM_SHALLOW)) < 0)
+ 		goto on_error;
+ 
+ 	if ((error = git_filebuf_open(&file, git_str_cstr(&path), filebuf_hash, 0666)) < 0)
+@@ -3990,10 +3991,9 @@ int git_repository_is_shallow(git_repository *repo)
+ 	struct stat st;
+ 	int error;
+ 
+-	if ((error = git_str_joinpath(&path, repo->commondir, "shallow")) < 0)
+-		return error;
++	if ((error = git_repository__item_path(&path, repo, GIT_REPOSITORY_ITEM_SHALLOW)) == 0)
++		error = git_fs_path_lstat(path.ptr, &st);
+ 
+-	error = git_fs_path_lstat(path.ptr, &st);
+ 	git_str_dispose(&path);
+ 
+ 	if (error == GIT_ENOTFOUND) {
+diff --git a/tests/libgit2/grafts/shallow.c b/tests/libgit2/grafts/shallow.c
+index ceb56ed5a7c..ee04d87b10b 100644
+--- a/tests/libgit2/grafts/shallow.c
++++ b/tests/libgit2/grafts/shallow.c
+@@ -4,6 +4,8 @@
+ #include "grafts.h"
+ #include "repository.h"
+ 
++#include "git2/worktree.h"
++
+ static git_repository *g_repo;
+ static git_oid g_shallow_oid;
+ 
+@@ -15,6 +17,7 @@ void test_grafts_shallow__initialize(void)
+ void test_grafts_shallow__cleanup(void)
+ {
+ 	cl_git_sandbox_cleanup();
++	cl_fixture_cleanup("wt");
+ }
+ 
+ void test_grafts_shallow__no_shallow_file(void)
+@@ -132,3 +135,59 @@ void test_grafts_shallow__grafted_object(void)
+ 
+ 	git_commit_free(commit);
+ }
++
++static void add_worktree(git_repository **wt_repo, git_worktree **wt)
++{
++	git_str path = GIT_STR_INIT;
++
++	cl_git_pass(git_str_joinpath(&path, git_repository_path(g_repo), "../wt"));
++	cl_git_pass(git_worktree_add(wt, g_repo, "wt", path.ptr, NULL));
++	cl_git_pass(git_repository_open_from_worktree(wt_repo, *wt));
++
++	git_str_dispose(&path);
++}
++
++void test_grafts_shallow__worktree_reads_shallow_from_commondir(void)
++{
++	git_repository *wt_repo;
++	git_worktree *wt;
++	git_revwalk *walk;
++	git_oid oid;
++	size_t count = 0;
++	int error;
++
++	g_repo = cl_git_sandbox_init("shallow.git");
++	add_worktree(&wt_repo, &wt);
++
++	cl_git_pass(git_revwalk_new(&walk, wt_repo));
++	cl_git_pass(git_revwalk_push_head(walk));
++	while ((error = git_revwalk_next(&oid, walk)) == 0)
++		count++;
++	cl_assert_equal_i(GIT_ITEROVER, error);
++	cl_assert_equal_i(2, count);
++
++	git_revwalk_free(walk);
++	git_repository_free(wt_repo);
++	git_worktree_free(wt);
++}
++
++void test_grafts_shallow__worktree_writes_shallow_to_commondir(void)
++{
++	git_repository *wt_repo;
++	git_worktree *wt;
++	git_oidarray roots = { &g_shallow_oid, 1 };
++	git_str contents = GIT_STR_INIT;
++
++	g_repo = cl_git_sandbox_init("testrepo.git");
++	add_worktree(&wt_repo, &wt);
++
++	cl_git_pass(git_repository__shallow_roots_write(wt_repo, &roots));
++
++	cl_git_pass(git_futils_readbuffer(&contents, "testrepo.git/shallow"));
++	cl_assert_equal_s("be3563ae3f795b2b4353bcce3a527ad0a4f7f644\n", contents.ptr);
++	cl_assert(!git_fs_path_exists("testrepo.git/worktrees/wt/shallow"));
++
++	git_str_dispose(&contents);
++	git_repository_free(wt_repo);
++	git_worktree_free(wt);
++}
+diff --git a/tests/libgit2/repo/shallow.c b/tests/libgit2/repo/shallow.c
+index 159751a8467..e186d745a3d 100644
+--- a/tests/libgit2/repo/shallow.c
++++ b/tests/libgit2/repo/shallow.c
+@@ -48,8 +48,8 @@ void test_repo_shallow__worktree_of_shallow_parent(void)
+ 
+ 	g_repo = cl_git_sandbox_init("testrepo");
+ 
+-	/* any non-empty content marks the parent as shallow */
+-	cl_git_mkfile("testrepo/.git/shallow", "x");
++	/* the worktree reads this file too, so it needs a valid commit id */
++	cl_git_mkfile("testrepo/.git/shallow", "099fabac3a9ea935598528c27f866e34089c2eff\n");
+ 
+ 	cl_git_pass(git_str_joinpath(&path, git_repository_workdir(g_repo), "../wt"));
+ 	cl_git_pass(git_worktree_add(&wt, g_repo, "wt", path.ptr, NULL));

@@ -1,0 +1,25 @@
+From 24efcf22b48cce298e45702e49c59af518106883 Mon Sep 17 00:00:00 2001
+From: Edward Thomson <ethomson@edwardthomson.com>
+Date: Sun, 29 Nov 2026 11:44:21 +0000
+Subject: [PATCH] array: don't malloc(0)
+
+---
+ src/util/array.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/util/array.h b/src/util/array.h
+index 515e6e3ab..21dec992c 100644
+--- a/src/util/array.h
++++ b/src/util/array.h
+@@ -31,7 +31,7 @@
+ 	do { (a).size = (a).asize = 0; (a).ptr = NULL; } while (0)
+ 
+ #define git_array_init_to_size(a, desired) \
+-	do { (a).size = 0; (a).asize = desired; (a).ptr = git__calloc(desired, sizeof(*(a).ptr)); } while (0)
++	do { (a).size = 0; (a).asize = (desired); (a).ptr = ((desired) > 0) ? git__calloc((desired), sizeof(*(a).ptr)) : NULL; } while (0)
+ 
+ #define git_array_dispose(a) \
+ 	do { git__free((a).ptr); } while (0)
+-- 
+2.56.1.windows.1
+
