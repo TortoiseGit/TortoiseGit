@@ -26,6 +26,8 @@
 #include "StringUtils.h"
 #include "PathUtils.h"
 #include <format>
+#include <expected>
+#include <variant>
 
 #define REG_MSYSGIT_PATH L"Software\\TortoiseGit\\MSysGit"
 #define REG_SYSTEM_GITCONFIGPATH L"Software\\TortoiseGit\\SystemConfig"
@@ -204,6 +206,12 @@ class CGit
 {
 private:
 	CString		gitLastErr;
+	void InitHashType();
+#ifdef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
+public:
+#endif
+	GIT_HASH_TYPE m_hashType = GIT_HASH_TYPE::GIT_HASH_UNKNOWN;
+
 protected:
 	GIT_DIFF m_GitDiff = nullptr;
 	GIT_DIFF m_GitSimpleListDiff = nullptr;
@@ -212,6 +220,13 @@ public:
 #endif
 	bool m_IsGitDllInited = false;
 public:
+	inline GIT_HASH_TYPE GetCurrentRepoHashType()
+	{
+		if (m_hashType == GIT_HASH_TYPE::GIT_HASH_UNKNOWN)
+			InitHashType();
+		return m_hashType;
+	}
+
 	CComAutoCriticalSection m_critGitDllSec;
 	bool	m_IsUseGitDLL;
 	bool	m_IsUseLibGit2;
@@ -250,6 +265,7 @@ public:
 #ifdef TGITCACHE
 		ATLASSERT("we should never get here");
 #endif
+		m_hashType = GIT_HASH_TYPE::GIT_HASH_UNKNOWN;
 		m_IsGitDllInited = false;
 		CheckAndInitDll();
 	}
@@ -423,12 +439,14 @@ public:
 	CString GetUserEmail();
 	CString GetCommitterName();
 	CString GetCommitterEmail();
-	CString GetCurrentBranch(bool fallback = false);
+	/** Returns branch name or empty on detached HEAD */
+	static std::expected<CString, CString> GetCurrentBranch(CAutoRepository& repo);
+	/** Returns branch name or empty on detached HEAD */
+	std::expected<CString, CString> GetCurrentBranch();
 	void GetRemoteTrackedBranch(const CString& localBranch, CString& remote, CString& branch);
 	void GetRemoteTrackedBranchForHEAD(CString& remote, CString& branch);
 	void GetRemotePushBranch(const CString& localBranch, CString& pushRemote, CString& pushBranch);
-	// read current branch name from HEAD file, returns 0 on success, -1 on failure, 1 detached (branch name "HEAD" returned)
-	static int GetCurrentBranchFromFile(const CString &sProjectRoot, CString &sBranchOut, bool fallback = false);
+	std::expected<bool, CString> IsDetachedHead();
 	/**
 	Use this method only when the HEAD is exist.
 	*/
@@ -572,7 +590,7 @@ public:
 	class SubmoduleInfo
 	{
 	public:
-		CGitHash superProjectHash;
+		CGitHash superProjectHash;//
 		CGitHash mergeconflictMineHash;
 		CGitHash mergeconflictTheirsHash;
 		CString mineLabel;

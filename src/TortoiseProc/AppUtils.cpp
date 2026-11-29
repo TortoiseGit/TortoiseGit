@@ -112,7 +112,7 @@ bool CAppUtils::StashSave(HWND hWnd, const CString& msg, bool showPull, bool pul
 	dlg.m_sMessage = msg;
 	if (dlg.DoModal() == IDOK)
 	{
-		CGitHash oldStash;
+		CGitHash oldStash; // TODO
 		g_Git.GetHash(oldStash, L"refs/stash");
 
 		CString cmd = L"git.exe stash push";
@@ -146,7 +146,7 @@ bool CAppUtils::StashSave(HWND hWnd, const CString& msg, bool showPull, bool pul
 				postCmdList.emplace_back(IDI_PULL, IDS_MENUPULL, [&]{ CAppUtils::Pull(hWnd, pullShowPush, true); });
 			if (showMerge)
 				postCmdList.emplace_back(IDI_MERGE, IDS_MENUMERGE, [&]{ CAppUtils::Merge(hWnd, &mergeRev, true); });
-			CGitHash newStash;
+			CGitHash newStash;//
 			g_Git.GetHash(newStash, L"refs/stash");
 			if (newStash == oldStash)
 				return;
@@ -180,7 +180,7 @@ bool CAppUtils::StashApply(HWND hWnd, CString ref, bool showChanges /* true */)
 
 	sysProgressDlg.Stop();
 
-	const bool hasConflicts = (out.Find(L"CONFLICT") >= 0);
+	const bool hasConflicts = (out.Find(L"CONFLICT") >= 0);//TODO
 	if (ret && !(ret == 1 && hasConflicts))
 		CMessageBox::Show(hWnd, CString(MAKEINTRESOURCE(IDS_PROC_STASHAPPLYFAILED)) + L'\n' + out, L"TortoiseGit", MB_OK | MB_ICONERROR);
 	else
@@ -224,7 +224,7 @@ bool CAppUtils::StashPop(HWND hWnd, int showChanges /* = 1 */)
 
 	sysProgressDlg.Stop();
 
-	const bool hasConflicts = (out.Find(L"CONFLICT") >= 0);
+	const bool hasConflicts = (out.Find(L"CONFLICT") >= 0);//TODO
 	if (ret && !(ret == 1 && hasConflicts))
 		CMessageBox::Show(hWnd, CString(MAKEINTRESOURCE(IDS_PROC_STASHPOPFAILED)) + L'\n' + out, L"TortoiseGit", MB_OK | MB_ICONERROR);
 	else
@@ -715,7 +715,7 @@ bool CAppUtils::LaunchTortoiseBlame(const CString& sBlameFile, const CString& Re
 	viewer += L"TortoiseGitBlame.exe";
 	viewer += L"\" /path:";
 	viewer += CCmdLineParser::EscapeValue(sBlameFile);
-	if (!Rev.IsEmpty() && Rev != GitRev::GetWorkingCopyRef())
+	if (!Rev.IsEmpty() && Rev != GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()))
 		viewer += L" /rev:" + CCmdLineParser::EscapeValue(Rev);
 	if (!g_sGroupingUUID.IsEmpty())
 	{
@@ -1315,8 +1315,8 @@ bool CAppUtils::PerformSwitch(HWND hWnd, const CString& ref, bool bForce /* fals
 		return false;
 	}
 
-	CString currentBranch;
-	const bool hasBranch = CGit::GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch) == 0;
+	const auto currentBranch = g_Git.GetCurrentBranch();
+	const bool hasBranch = currentBranch && !currentBranch->IsEmpty();
 	progress.m_PostCmdCallback = [&](DWORD status, PostCmdList& postCmdList)
 	{
 		if (!status)
@@ -1332,12 +1332,10 @@ bool CAppUtils::PerformSwitch(HWND hWnd, const CString& ref, bool bForce /* fals
 				});
 			}
 			if (hasBranch)
-				postCmdList.emplace_back(IDI_MERGE, IDS_MENUMERGE, [&]{ Merge(hWnd, &currentBranch); });
+				postCmdList.emplace_back(IDI_MERGE, IDS_MENUMERGE, [&] { Merge(hWnd, &*currentBranch); });
 
-
-			CString newBranch;
-			if (!CGit::GetCurrentBranchFromFile(g_Git.m_CurrentDir, newBranch))
-				postCmdList.emplace_back(IDI_PULL, IDS_MENUPULL, [&hWnd]{ Pull(hWnd); });
+			if (auto isDetached = g_Git.IsDetachedHead(); isDetached.has_value() && !*isDetached)
+				postCmdList.emplace_back(IDI_PULL, IDS_MENUPULL, [&hWnd] { Pull(hWnd); });
 
 			postCmdList.emplace_back(IDI_COMMIT, IDS_MENUCOMMIT, [&]{
 				CTGitPathList pathlist;
@@ -1706,7 +1704,7 @@ void CAppUtils::GetConflictTitles(CString* baseText, CString& mineText, CGitHash
 		mineText = L"Branch being rebased onto";
 		if (!CStringUtils::ReadStringFromTextFile(adminDir + L"tgitrebase.active\\onto", mineText))
 		{
-			CGitHash hash;
+			CGitHash hash;//TODO
 			if (guessBranch && !g_Git.GetHash(hash, L"rebase-apply/onto"))
 			{
 				if (g_Git.GuessRefForHash(mineText, hash) == 0)
@@ -1775,10 +1773,10 @@ bool CAppUtils::ConflictEdit(HWND hWnd, CTGitPath& path, bool bAlternativeTool /
 		return FALSE;
 
 	CString baseTitle, mineTitle, theirsTitle;
-	CGitHash mineHash, theirsHash;
+	CGitHash mineHash, theirsHash; // TODO?
 	GetConflictTitles(&baseTitle, mineTitle, &mineHash, theirsTitle, &theirsHash, isRebase);
 
-	CGitHash baseHash, localHash, remoteHash;
+	CGitHash baseHash, localHash, remoteHash; // TODO?
 	bool baseIsFile = true, localIsFile = true, remoteIsFile = true;
 	if (CGit::ParseConflictHashesFromLsFile(vector, baseHash, baseIsFile, localHash, localIsFile, remoteHash, remoteIsFile))
 		return FALSE;
@@ -2322,7 +2320,7 @@ bool DoPull(HWND hWnd, const CString& url, bool bAutoLoad, BOOL bFetchTags, bool
 		return false;
 	}
 
-	CGitHash hashNew; // declare outside lambda, because it is captured by reference
+	CGitHash hashNew; // declare outside lambda, because it is captured by reference//
 	progress.m_PostCmdCallback = [&](DWORD status, PostCmdList& postCmdList)
 	{
 		if (status)
@@ -2353,9 +2351,7 @@ bool DoPull(HWND hWnd, const CString& url, bool bAutoLoad, BOOL bFetchTags, bool
 			g_Git.GetRemoteList(remotes);
 			if (std::find(remotes.begin(), remotes.end(), url) != remotes.end())
 			{
-				CString currentBranch;
-				if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch))
-					currentBranch.Empty();
+				CString currentBranch = g_Git.GetCurrentBranch().value_or(L"");
 				CString remoteRef = L"remotes/" + url + L"/" + remoteBranchName;
 				if (!currentBranch.IsEmpty() && remoteBranchName.IsEmpty())
 				{
@@ -2365,7 +2361,7 @@ bool DoPull(HWND hWnd, const CString& url, bool bAutoLoad, BOOL bFetchTags, bool
 						remoteRef = L"remotes/" + pullRemote + L"/" + pullBranch;
 				}
 				CGitHash common;
-				g_Git.IsFastForward(L"HEAD", remoteRef, &common);
+				g_Git.IsFastForward(L"HEAD", remoteRef, &common);// TODO
 				if (common.IsEmpty())
 					postCmdList.emplace_back(IDI_MERGE, IDS_MERGE_UNRELATED, [=, &hWnd] { DoPull(hWnd, url, bAutoLoad, bFetchTags, bNoFF, bFFonly, bSquash, bNoCommit, nDepth, bPrune, remoteBranchName, showPush, showStashPop, true); });
 			}
@@ -2421,7 +2417,7 @@ bool DoPull(HWND hWnd, const CString& url, bool bAutoLoad, BOOL bFetchTags, bool
 
 	const INT_PTR ret = progress.DoModal();
 
-	if (ret == IDOK && progress.m_GitStatus == 1 && progress.m_LogText.Find(L"CONFLICT") >= 0 && CMessageBox::Show(hWnd, IDS_SEECHANGES, IDS_APPNAME, MB_YESNO | MB_ICONINFORMATION) == IDYES)
+	if (ret == IDOK && progress.m_GitStatus == 1 && progress.m_LogText.Find(L"CONFLICT") >= 0 && CMessageBox::Show(hWnd, IDS_SEECHANGES, IDS_APPNAME, MB_YESNO | MB_ICONINFORMATION) == IDYES) // TODO
 	{
 		CString cmd;
 		cmd.Format(L"/command:repostatus /path:\"%s\"", static_cast<LPCWSTR>(g_Git.m_CurrentDir));
@@ -2535,7 +2531,7 @@ static bool DoFetch(HWND hWnd, const CString& url, const bool fetchAllRemotes, c
 	}
 
 	CString upstream = L"FETCH_HEAD";
-	CGitHash oldUpstreamHash;
+	CGitHash oldUpstreamHash;// TODO
 	if (runRebase)
 	{
 		STRING_VECTOR list;
@@ -2547,9 +2543,7 @@ static bool DoFetch(HWND hWnd, const CString& url, const bool fetchAllRemotes, c
 				upstream.Empty();
 				if (remoteBranch.IsEmpty()) // pulldlg might clear remote branch if its the default tracked branch
 				{
-					CString currentBranch;
-					if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch))
-						currentBranch.Empty();
+					CString currentBranch = g_Git.GetCurrentBranch().value_or(L"");
 					if (!currentBranch.IsEmpty() && remoteBranch.IsEmpty())
 					{
 						CString pullRemote, pullBranch;
@@ -2667,12 +2661,12 @@ static bool DoFetch(HWND hWnd, const CString& url, const bool fetchAllRemotes, c
 		if (exitCode || !runRebase)
 			return;
 
-		CGitHash remoteBranchHash;
+		CGitHash remoteBranchHash; // TODO
 		g_Git.GetHash(remoteBranchHash, upstream);
 
 		if (runRebase == 1)
 		{
-			CGitHash headHash, commonAcestor;
+			CGitHash headHash, commonAcestor; // TODO
 			if (!g_Git.GetHash(headHash, L"HEAD") && (remoteBranchHash == headHash || (g_Git.IsFastForward(upstream, L"HEAD", &commonAcestor) && commonAcestor == remoteBranchHash)) && CMessageBox::ShowCheck(hWnd, IDS_REBASE_CURRENTBRANCHUPTODATE, IDS_APPNAME, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2, L"OpenRebaseRemoteBranchEqualsHEAD", IDS_MSGBOX_DONOTSHOWAGAIN) == IDNO)
 				return;
 
@@ -2883,7 +2877,7 @@ bool CAppUtils::DoPush(HWND hWnd, bool autoloadKey, bool tags, bool allRemotes, 
 
 		if (status)
 		{
-			bool rejected = progress.GetLogText().Find(L"! [rejected]") > 0;
+			bool rejected = progress.GetLogText().Find(L"! [rejected]") > 0; // TODO
 			if (rejected)
 			{
 				postCmdList.emplace_back(IDI_PULL, IDS_MENUPULL, [&hWnd]{ Pull(hWnd, true); });
@@ -3312,7 +3306,7 @@ static bool DoMerge(HWND hWnd, bool noFF, bool ffOnly, bool squash, bool noCommi
 				});
 			}
 
-			CGitHash common;
+			CGitHash common; // TODO
 			g_Git.IsFastForward(L"HEAD", mergeVersion, &common);
 			if (common.IsEmpty())
 				postCmdList.emplace_back(IDI_MERGE, IDS_MERGE_UNRELATED, [=, &hWnd] { DoMerge(hWnd, noFF, ffOnly, squash, noCommit, log, true, mergeStrategy, strategyOption, strategyParam, logMessage, version, isBranch, showStashPop); });

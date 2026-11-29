@@ -304,7 +304,7 @@ UINT CFileDiffDlg::DiffThread()
 	CString error;
 	if (m_bCommonAncestorDiff && !(m_rev1.m_CommitHash.IsEmpty() || m_rev2.m_CommitHash.IsEmpty()) && m_rev1.IsCommit() && m_rev2.IsCommit())
 	{
-		CGitHash commonAncestor;
+		CGitHash commonAncestor; // TODO
 		g_Git.IsFastForward(m_rev1.m_CommitHash.ToString(), m_rev2.m_CommitHash.ToString(), &commonAncestor);
 		if (!commonAncestor.IsEmpty())
 			g_Git.GetCommitDiffList(m_rev2.m_CommitHash.ToString(), commonAncestor.ToString(), m_arFileList, error, m_bIgnoreSpaceAtEol, m_bIgnoreSpaceChange, m_bIgnoreAllSpace, m_bIgnoreBlankLines);
@@ -416,7 +416,7 @@ void CFileDiffDlg::DoDiff(int selIndex, bool blame)
 	auto fd1 = fd2;
 	if (m_rev2.m_CommitHash.IsEmpty() && g_Git.IsInitRepos())
 	{
-		CGitDiff::DiffNull(GetSafeHwnd(), fd2, GitRev::GetWorkingCopyRef(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+		CGitDiff::DiffNull(GetSafeHwnd(), fd2, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
 		return;
 	}
 	if (fd1->m_Action & CTGitPath::LOGACTIONS_ADDED)
@@ -679,7 +679,7 @@ void CFileDiffDlg::OnContextMenu(CWnd* pWnd, CPoint point)
 						sCmd += L" /submodule";
 					else if (cmd == ID_LOGSUBMODULE && !m_rev2.m_CommitHash.IsEmpty() && (m_arFilteredList[index]->m_Action & CTGitPath::Actions::LOGACTIONS_DELETED) == 0 && CRegDWORD(L"Software\\TortoiseGit\\LogSubmoduleShowRevision", TRUE))
 					{
-						CGitHash submoduleHash;
+						CGitHash submoduleHash;//
 						if (CString error; g_Git.GetSubmoduleHash(m_arFilteredList[index]->GetGitPathString(), m_rev2.m_CommitHash, submoduleHash, error) == 0 && !submoduleHash.IsEmpty())
 							sCmd += L" /endrev:\"" + submoduleHash.ToString() + '"' + L" /rev:\"" + submoduleHash.ToString() + '"';
 						else

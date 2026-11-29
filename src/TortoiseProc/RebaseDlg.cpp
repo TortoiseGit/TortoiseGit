@@ -481,7 +481,15 @@ void CRebaseDlg::LoadBranchInfo()
 	if (current >= 0)
 		m_BranchCtrl.SetCurSel(current);
 	else
-		m_BranchCtrl.AddString(g_Git.GetCurrentBranch(true));
+		m_BranchCtrl.AddString(g_Git.GetCurrentBranch().transform([&](const auto& name) {
+			if (!name.IsEmpty())
+				return name;
+			CGitHash hash;
+			if (g_Git.GetHash(hash, L"HEAD") == 0)
+				return hash.ToString();
+			else
+				return CString();
+			}).value_or(L""));// TODO
 	list.clear();
 	g_Git.GetBranchList(list, nullptr, CGit::BRANCH_ALL_F);
 	g_Git.GetTagList(list);
@@ -520,7 +528,7 @@ void CRebaseDlg::OnCbnSelchangeUpstream()
 
 void CRebaseDlg::FetchLogList()
 {
-	CGitHash base,hash,upstream;
+	CGitHash base,hash,upstream;//
 	m_IsFastForward = false;
 
 	if (m_BranchCtrl.GetString().IsEmpty())
@@ -625,7 +633,7 @@ void CRebaseDlg::FetchLogList()
 		mergecmd.Format(L"git merge-base --all %s %s", static_cast<LPCWSTR>(head.ToString()), static_cast<LPCWSTR>(upstreamHash.ToString()));
 		g_Git.Run(mergecmd, [&](const std::string_view line)
 		{
-			CGitHash hash = CGitHash::FromHexStr(line);
+			CGitHash hash = CGitHash::FromHexStr(line, g_Git.GetCurrentRepoHashType());// error reporting?!
 			if (hash.IsEmpty())
 				return;
 			m_rewrittenCommitsMap[hash] = upstreamHash;
@@ -646,7 +654,7 @@ void CRebaseDlg::FetchLogList()
 				}
 			}
 			if (preserve)
-				m_rewrittenCommitsMap[pRev->m_CommitHash] = CGitHash();
+				m_rewrittenCommitsMap[pRev->m_CommitHash] = CGitHash();//
 			else
 				toDrop.push_back(i);
 		}
@@ -655,13 +663,15 @@ void CRebaseDlg::FetchLogList()
 		std::vector<CGitHash> nonCherryPicked;
 		CString cherryCmd;
 		cherryCmd.Format(L"git rev-list \"%s...%s\" --left-right --cherry-pick", static_cast<LPCWSTR>(refFrom), static_cast<LPCWSTR>(refTo));
+		const GIT_HASH_TYPE hashType = g_Git.GetCurrentRepoHashType();
+		const int hashLength = 2 * CGitHash::HashLength(hashType);
 		g_Git.Run(cherryCmd, [&](const std::string_view line)
 		{
-			if (line.size() < 1 + 2 * GIT_HASH_SIZE)
+			if (line.size() < 1 + 2 * hashLength)
 				return;
 			if (line[0] != '>')
 				return;
-			nonCherryPicked.push_back(CGitHash::FromHexStr(line.substr(1)));
+			nonCherryPicked.push_back(CGitHash::FromHexStr(line.substr(1), hashType));
 		});
 		for (size_t i = m_CommitList.m_arShownList.size(); i-- > 0;)
 		{
@@ -716,6 +726,8 @@ void CRebaseDlg::FetchLogList()
 		if (!m_Onto.IsEmpty())
 			refFrom = g_Git.FixBranchName(m_Onto);
 		CString cherryCmd;
+		const GIT_HASH_TYPE hashType = g_Git.GetCurrentRepoHashType();
+		const int hashLength = 2 * CGitHash::HashLength(hashType);
 		try
 		{
 			cherryCmd.Format(L"git.exe cherry -- %s %s", static_cast<LPCWSTR>(CGit::QuoteParameter(refFrom)), static_cast<LPCWSTR>(CGit::QuoteParameter(refTo)));
@@ -728,11 +740,11 @@ void CRebaseDlg::FetchLogList()
 		}
 		g_Git.Run(cherryCmd, [&](const std::string_view line)
 		{
-			if (line.size() < 2 + 2 * GIT_HASH_SIZE)
+			if (line.size() < 2 + hashLength)
 				return;
 			if (line[0] != '-')
 				return; // Don't skip (only skip commits starting with a '-')
-			auto itIx = revIxMap.find(CGitHash::FromHexStr(line.substr(2)));
+			auto itIx = revIxMap.find(CGitHash::FromHexStr(line.substr(2), hashType));
 			if (itIx == revIxMap.end())
 				return; // Not found?? Should not occur...
 
@@ -1035,7 +1047,6 @@ int CRebaseDlg::WriteReflog(CGitHash hash, const char* message)
 int CRebaseDlg::StartRebase()
 {
 	CString cmd,out;
-	m_OrigHEADBranch = g_Git.GetCurrentBranch(true);
 
 	m_OrigHEADHash.Empty();
 	if (g_Git.GetHash(m_OrigHEADHash, L"HEAD"))
@@ -1046,6 +1057,15 @@ int CRebaseDlg::StartRebase()
 	//Todo
 	//git symbolic-ref HEAD > "$DOTEST"/head-name 2> /dev/null ||
 	//		echo "detached HEAD" > "$DOTEST"/head-name
+
+	if (const auto currentBranch = g_Git.GetCurrentBranch().transform([&](const auto& name) { return name.IsEmpty() ? m_OrigHEADHash.ToString() : name; }); !currentBranch)
+	{
+		AddLogString(CString(MAKEINTRESOURCE(IDS_PROC_NOHEAD)));
+		AddLogString(currentBranch.error());
+		return -1;
+	}
+	else
+		m_OrigHEADBranch = *currentBranch;
 
 	cmd.Format(L"git.exe update-ref ORIG_HEAD %s", static_cast<LPCWSTR>(m_OrigHEADHash.ToString()));
 	if(g_Git.Run(cmd,&out,CP_UTF8))
@@ -2661,7 +2681,7 @@ void CRebaseDlg::OnBnClickedAbort()
 	else
 	{
 		CString cmd, out;
-		if (m_OrigHEADBranch != g_Git.GetCurrentBranch(true))
+		if (m_OrigHEADBranch != g_Git.GetCurrentBranch().transform([&](const auto& name) { return name.IsEmpty() ? m_OrigHEADHash.ToString() : name; }).value_or(L".invalid"))
 		{
 			if (g_Git.IsLocalBranch(m_OrigHEADBranch))
 				cmd.Format(L"git.exe checkout -f -B %s %s --", static_cast<LPCWSTR>(m_OrigHEADBranch), static_cast<LPCWSTR>(m_OrigHEADHash.ToString()));
@@ -2919,7 +2939,7 @@ void CRebaseDlg::FillLogMessageCtrl()
 		m_LogMessageCtrl.ClearUndoBuffer();
 		return;
 	}
-	m_CommitList.m_lastSelectedHash.store(CGitHash());
+	m_CommitList.m_lastSelectedHash.store(CGitHash());//
 }
 
 void CRebaseDlg::OnRefreshFilelist()
@@ -3006,7 +3026,7 @@ void CRebaseDlg::OnBnClickedRebaseSplitCommit()
 
 static bool GetCompareHash(const CString& ref, const CGitHash& hash)
 {
-	CGitHash refHash;
+	CGitHash refHash;//
 	if (g_Git.GetHash(refHash, ref))
 		MessageBox(nullptr, g_Git.GetGitLastErr(L"Could not get hash of \"" + ref + L"\"."), L"TortoiseGit", MB_ICONERROR);
 	return refHash.IsEmpty() || (hash == refHash);
@@ -3018,7 +3038,7 @@ void CRebaseDlg::OnBnClickedButtonOnto()
 	if (!m_Onto.IsEmpty())
 	{
 		// make sure that the user did not select upstream or the selected branch
-		CGitHash hash;
+		CGitHash hash;//
 		if (g_Git.GetHash(hash, m_Onto))
 		{
 			MessageBox(g_Git.GetGitLastErr(L"Could not get hash of \"" + m_BranchCtrl.GetString() + L"\"."), L"TortoiseGit", MB_ICONERROR);

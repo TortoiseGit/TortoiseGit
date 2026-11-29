@@ -150,9 +150,7 @@ BOOL CMergeDlg::OnInitDialog()
 
 	if (m_initialRefName.IsEmpty())
 	{
-		CString currentBranch;
-		if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch))
-			currentBranch.Empty();
+		CString currentBranch = g_Git.GetCurrentBranch().value_or(L"");
 
 		CString pr, pb;
 		g_Git.GetRemotePushBranch(currentBranch, pr, pb);

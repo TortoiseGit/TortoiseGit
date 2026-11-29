@@ -33,7 +33,7 @@ bool PrevDiffCommand::Execute()
 	{
 		CFileDiffDlg dlg;
 		theApp.m_pMainWnd = &dlg;
-		dlg.SetDiff(&cmdLinePath, L"HEAD~1", GitRev::GetWorkingCopyRef());
+		dlg.SetDiff(&cmdLinePath, L"HEAD~1", GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()));
 		dlg.DoModal();
 		return true;
 	}
@@ -49,5 +49,5 @@ bool PrevDiffCommand::Execute()
 		return false;
 	}
 
-	return !!CGitDiff::Diff(GetExplorerHWND(), &cmdLinePath, &cmdLinePath, GitRev::GetWorkingCopyRef(), revs.GetGitRevAt(1).m_CommitHash.ToString(), false, bUnified, 0, bAlternativeTool);
+	return !!CGitDiff::Diff(GetExplorerHWND(), &cmdLinePath, &cmdLinePath, GitRev::GetWorkingCopyRef(g_Git.GetCurrentRepoHashType()), revs.GetGitRevAt(1).m_CommitHash.ToString(), false, bUnified, 0, bAlternativeTool);
 }

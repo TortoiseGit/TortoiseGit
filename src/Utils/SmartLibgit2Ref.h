@@ -168,12 +168,12 @@ class CAutoRepository : protected CSmartLibgit2Ref<git_repository, git_repositor
 public:
 	CAutoRepository() = default;
 
-	explicit CAutoRepository(git_repository*&& h) noexcept
+	CAutoRepository(git_repository*&& h) noexcept
 	{
 		m_Ref = h;
 	}
 
-	explicit CAutoRepository(CAutoRepository&& that) noexcept
+	CAutoRepository(CAutoRepository&& that) noexcept
 	{
 		m_Ref = that.Detach();
 	}
@@ -216,12 +216,12 @@ class CAutoCommit : protected CSmartLibgit2Ref<git_commit, git_commit_free>
 public:
 	CAutoCommit() = default;
 
-	explicit CAutoCommit(git_commit*&& h) noexcept
+	CAutoCommit(git_commit*&& h) noexcept
 	{
 		m_Ref = h;
 	}
 
-	explicit CAutoCommit(CAutoObject&& h) noexcept
+	CAutoCommit(CAutoObject&& h) noexcept
 	{
 		m_Ref = reinterpret_cast<git_commit*>(h.Detach());
 	}
@@ -242,7 +242,7 @@ class CAutoReference : protected CSmartLibgit2Ref<git_reference, git_reference_f
 public:
 	CAutoReference() = default;
 
-	explicit CAutoReference(git_reference*&& h) noexcept
+	CAutoReference(git_reference*&& h) noexcept
 	{
 		m_Ref = h;
 	}

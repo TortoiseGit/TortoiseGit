@@ -110,10 +110,10 @@ protected:
 
 	bool m_IsFastForward = false;
 
-	CGitHash m_OrigBranchHash;
-	CGitHash m_OrigUpstreamHash;
+	CGitHash m_OrigBranchHash;//
+	CGitHash m_OrigUpstreamHash;//
 	CString m_OrigHEADBranch;
-	CGitHash m_OrigHEADHash;
+	CGitHash m_OrigHEADHash;//
 
 	ProjectProperties m_ProjectProperties;
 

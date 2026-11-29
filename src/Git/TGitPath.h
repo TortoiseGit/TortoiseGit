@@ -387,7 +387,7 @@ public:
 	const CTGitPath* LookForGitPath(const CString& path) const;
 	int	ParserFromLog(const BYTE_VECTOR& log);
 	int ParserFromLsFileSimple(const BYTE_VECTOR& out, unsigned int action, bool clear = true);
-	int ParserFromLsFile(const BYTE_VECTOR& out);
+	int ParserFromLsFile(const BYTE_VECTOR& out, const GIT_HASH_TYPE hashType);
 	void UpdateStagingStatusFromPath(const CString& path, CTGitPath::StagingStatus status);
 	int FillUnRev(unsigned int Action, const CTGitPathList* filterlist = nullptr, CString* err = nullptr);
 #ifdef TGIT_LFS

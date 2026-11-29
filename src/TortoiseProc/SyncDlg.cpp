@@ -170,7 +170,7 @@ void CSyncDlg::OnBnClickedButtonPull()
 			MessageBox(g_Git.GetGitLastErr(L"Could not get hash of \"" + m_strLocalBranch + L"\"."), L"TortoiseGit", MB_ICONERROR);
 			return;
 		}
-		if (localBranchHash != m_oldHash || m_strLocalBranch != g_Git.GetCurrentBranch())
+		if (localBranchHash != m_oldHash || m_strLocalBranch != g_Git.GetCurrentBranch())// TODO
 		{
 			CString tmp;
 			tmp.Format(IDS_PROC_SYNC_SWITCHTO, static_cast<LPCWSTR>(m_strLocalBranch));
@@ -323,8 +323,11 @@ void CSyncDlg::OnBnClickedButtonPull()
 			if (git_repository_config(config.GetPointer(), repo))
 				break;
 
+			const auto currentBranch = g_Git.GetCurrentBranch(repo);
+			if (!currentBranch || currentBranch.value_or(L"").IsEmpty())
+				break;
 			// branch.<name>.rebase overrides pull.rebase
-			if (config.GetBOOL(L"branch." + g_Git.GetCurrentBranch() + L".rebase", m_iPullRebase) == GIT_ENOTFOUND)
+			if (config.GetBOOL(L"branch." + currentBranch.value() + L".rebase", m_iPullRebase) == GIT_ENOTFOUND)
 			{
 				if (config.GetBOOL(L"pull.rebase", m_iPullRebase) == GIT_ENOTFOUND)
 					break;
@@ -342,7 +345,7 @@ void CSyncDlg::OnBnClickedButtonPull()
 			else
 			{
 				CString value;
-				config.GetString(L"branch." + g_Git.GetCurrentBranch() + L".rebase", value);
+				config.GetString(L"branch." + currentBranch.value() + L".rebase", value);
 				if (value == L"merges")
 				{
 					m_iPullRebase = 2;
@@ -619,7 +622,7 @@ void CSyncDlg::FetchComplete()
 		return;
 	}
 
-	CGitHash remoteBranchHash;
+	CGitHash remoteBranchHash;//
 	g_Git.GetHash(remoteBranchHash, upstream);
 	if (remoteBranchHash == m_oldRemoteHash && !m_oldRemoteHash.IsEmpty() && CMessageBox::ShowCheck(this->GetSafeHwnd(), IDS_REBASE_BRANCH_UNCHANGED, IDS_APPNAME, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2, L"OpenRebaseRemoteBranchUnchanged", IDS_MSGBOX_DONOTSHOWAGAIN) == IDNO)
 	{
@@ -1370,7 +1373,7 @@ void CSyncDlg::FetchOutList(bool force)
 	CString remotebranch;
 	this->m_ctrlRemoteBranch.GetWindowText(remotebranch);
 	remotebranch = remote + L'/' + remotebranch;
-	CGitHash remotebranchHash;
+	CGitHash remotebranchHash;//
 	g_Git.GetHash(remotebranchHash, remotebranch);
 
 	if(IsURL())
@@ -1407,7 +1410,7 @@ void CSyncDlg::FetchOutList(bool force)
 		{
 			m_OutLogList.ClearText();
 
-			CGitHash base, localBranchHash;
+			CGitHash base, localBranchHash;//
 			const bool isFastForward = g_Git.IsFastForward(remotebranch, localbranch, &base);
 
 			if (g_Git.GetHash(localBranchHash, localbranch))

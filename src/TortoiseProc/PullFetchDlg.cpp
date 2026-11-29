@@ -161,8 +161,11 @@ BOOL CPullFetchDlg::OnInitDialog()
 			break;
 
 		BOOL rebase = FALSE;
+		const auto currentBranch = g_Git.GetCurrentBranch(repo);
+		if (!currentBranch || currentBranch.value_or(L"").IsEmpty())
+			break;
 		// branch.<name>.rebase overrides pull.rebase
-		if (config.GetBOOL(L"branch." + g_Git.GetCurrentBranch() + L".rebase", rebase) == GIT_ENOTFOUND)
+		if (config.GetBOOL(L"branch." + currentBranch.value() + L".rebase", rebase) == GIT_ENOTFOUND) // TODO?
 		{
 			if (config.GetBOOL(L"pull.rebase", rebase) == GIT_ENOTFOUND)
 				break;
@@ -180,7 +183,7 @@ BOOL CPullFetchDlg::OnInitDialog()
 		else
 		{
 			CString value;
-			config.GetString(L"branch." + g_Git.GetCurrentBranch() + L".rebase", value);
+			config.GetString(L"branch." + currentBranch.value() + L".rebase", value);
 			if (value == L"merges")
 			{
 				rebase = TRUE;
@@ -271,9 +274,7 @@ BOOL CPullFetchDlg::OnInitDialog()
 void CPullFetchDlg::Refresh()
 {
 	//Select pull-remote from current branch
-	CString currentBranch;
-	if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch))
-		currentBranch.Empty();
+	CString currentBranch = g_Git.GetCurrentBranch().value_or(L"");
 
 	CString pullRemote, pullBranch;
 	g_Git.GetRemoteTrackedBranch(currentBranch, pullRemote, pullBranch);

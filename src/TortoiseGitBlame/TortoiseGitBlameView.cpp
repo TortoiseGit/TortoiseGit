@@ -896,7 +896,7 @@ void CTortoiseGitBlameView::DrawBlame(HDC hDC)
 	int Y = 0;
 	wchar_t buf[MAX_PATH] = { 0 };
 	std::fill_n(buf, _countof(buf) - 1, L' ');
-	CGitHash oldHash;
+	CGitHash oldHash;//
 	CString oldFile;
 
 	for (int i = line; i < (line + linesonscreen) && static_cast<size_t>(i) < m_data.GetNumberOfLines(); ++i)

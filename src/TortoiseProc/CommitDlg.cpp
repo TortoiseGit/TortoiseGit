@@ -553,8 +553,10 @@ static bool UpdateIndex(CMassiveGitTask &mgt, CSysProgressDlg &sysProgressDlg, i
 static void DoPush(HWND hWnd, bool usePushDlg)
 {
 	CString head;
-	if (g_Git.GetCurrentBranchFromFile(g_Git.m_CurrentDir, head))
+	if (auto branch = g_Git.GetCurrentBranch(); !branch)
 		return;
+	else
+		head = *branch;
 	CString remote, remotebranch;
 	g_Git.GetRemotePushBranch(head, remote, remotebranch);
 	if (usePushDlg || remote.IsEmpty() || remotebranch.IsEmpty())
@@ -939,7 +941,7 @@ void CCommitDlg::OnOK()
 
 				ATL::CComBSTR logMessage(m_sLogMessage);
 
-				CGitHash hash;
+				CGitHash hash;//
 				if (g_Git.GetHash(hash, L"HEAD"))
 					MessageBox(g_Git.GetGitLastErr(L"Could not get HEAD hash after committing."), L"TortoiseGit", MB_ICONERROR);
 				LONG version = g_Git.Hash2int(hash);
@@ -1004,7 +1006,7 @@ void CCommitDlg::OnOK()
 			bCloseCommitDlg = false;
 			if (m_bCreateNewBranch)
 			{
-				SetDlgItemText(IDC_COMMIT_TO, g_Git.GetCurrentBranch()); // issue #3625
+				SetDlgItemText(IDC_COMMIT_TO, g_Git.GetCurrentBranch().value_or(L"(error)")); // issue #3625
 				GetDlgItem(IDC_NEWBRANCH)->ShowWindow(SW_HIDE);
 				GetDlgItem(IDC_COMMIT_TO)->ShowWindow(SW_SHOW);
 			}
@@ -1158,7 +1160,9 @@ void CCommitDlg::PrepareIndexForCommitWithoutStagingSupport(int nListItems, bool
 			}
 
 			CAutoIndex indexOld;
-			if (!revHash.IsEmpty() && (git_index_new(indexOld.GetPointer()) || git_index_read_tree(indexOld, tree)))
+			git_index_options opts = GIT_INDEX_OPTIONS_INIT;
+			opts.oid_type = git_repository_oid_type(repository);
+			if (!revHash.IsEmpty() && (git_index_new_ext(indexOld.GetPointer(), &opts) || git_index_read_tree(indexOld, tree)))
 			{
 				CMessageBox::Show(GetSafeHwnd(), CGit::GetLibGit2LastErr(L"Could not read the tree into the index."), L"TortoiseGit", MB_OK | MB_ICONERROR);
 				break;
@@ -1430,7 +1434,7 @@ UINT CCommitDlg::StatusThread()
 			m_ListCtrl.Show(dwShow, dwCheck);
 		}
 
-		SetDlgItemText(IDC_COMMIT_TO, g_Git.GetCurrentBranch());
+		SetDlgItemText(IDC_COMMIT_TO, g_Git.GetCurrentBranch().value_or(L"(error)"));
 		m_tooltips.AddTool(GetDlgItem(IDC_STATISTICS), m_ListCtrl.GetStatisticsString());
 		if (m_ListCtrl.GetItemCount() != 0 && m_ListCtrl.GetTopIndex() == 0 && (m_bDoNotStoreLastSelectedLine || CRegDWORD(L"Software\\TortoiseGit\\RememberFileListPosition", TRUE) != TRUE))
 			m_ListCtrl.SetItemState(0, LVIS_SELECTED, LVIS_SELECTED);
@@ -1497,7 +1501,7 @@ UINT CCommitDlg::StatusThread()
 			else
 				GetDlgItem(IDC_COMMIT_AMEND)->EnableWindow(!repoRoot.IsCherryPickActive());
 
-			CGitHash hash;
+			CGitHash hash;//
 			if (g_Git.GetHash(hash, L"HEAD"))
 			{
 				MessageBox(g_Git.GetGitLastErr(L"Could not get HEAD hash."), L"TortoiseGit", MB_ICONERROR);
@@ -2956,8 +2960,7 @@ void CCommitDlg::OnHdnItemchangedFilelist(NMHDR * /*pNMHDR*/, LRESULT *pResult)
 
 int CCommitDlg::CheckHeadDetach()
 {
-	CString output;
-	if (CGit::GetCurrentBranchFromFile(g_Git.m_CurrentDir, output))
+	if (auto ret = g_Git.IsDetachedHead(); ret.has_value() && ret.value())
 	{
 		const int retval = CMessageBox::Show(GetSafeHwnd(), IDS_PROC_COMMIT_DETACHEDWARNING, IDS_APPNAME, MB_YESNOCANCEL | MB_ICONWARNING);
 		if(retval == IDYES)
@@ -2968,6 +2971,8 @@ int CCommitDlg::CheckHeadDetach()
 		else if (retval == IDCANCEL)
 			return 1;
 	}
+	else if (!ret.has_value())
+		MessageBox(L"Could not check whether HEAD is detached: " + ret.error(), L"TortoiseGit", MB_ICONERROR);
 	return 0;
 }
 

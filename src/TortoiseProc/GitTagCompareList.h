@@ -30,9 +30,9 @@ class CGitTagCompareList : public CHintCtrl<CListCtrl>
 	{
 		CString		name;
 		CString		diffstate;
-		CGitHash	myHash;
+		CGitHash	myHash;//
 		CString		myMessage;
-		CGitHash	theirHash;
+		CGitHash	theirHash;//
 		CString		theirMessage;
 	};
 

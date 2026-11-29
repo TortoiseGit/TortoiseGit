@@ -114,7 +114,7 @@ public:
 struct TGitRef
 {
 	CString name;
-	CGitHash hash;
+	CGitHash hash;//
 	operator const CString&() const { return name; }
 };
 

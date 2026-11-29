@@ -119,7 +119,7 @@ BOOL CCreateBranchTagDlg::OnInitDialog()
 	CWnd* pHead = GetDlgItem(IDC_RADIO_HEAD);
 	CString HeadText;
 	pHead->GetWindowText( HeadText );
-	pHead->SetWindowText( HeadText + " (" + g_Git.GetCurrentBranch() + ")");
+	pHead->SetWindowText(HeadText + " (" + g_Git.GetCurrentBranch().transform([](auto name) { return name.IsEmpty() ? CString(L"detached") : name; }).value_or(L"error retrieving current branch") + ")");
 
 	AdjustControlSize(IDC_RADIO_BRANCH);
 	AdjustControlSize(IDC_RADIO_TAGS);
@@ -177,7 +177,7 @@ void CCreateBranchTagDlg::OnBnClickedOk()
 	}
 	if (!m_bForce && g_Git.BranchTagExists(m_BranchTagName, !m_bIsTag))
 	{
-		if (!m_bIsTag && g_Git.GetCurrentBranch(true) == m_BranchTagName)
+		if (!m_bIsTag && g_Git.GetCurrentBranch().value_or(L"") == m_BranchTagName)
 		{
 			ShowEditBalloon(IDC_BRANCH_TAG, CString(MAKEINTRESOURCE(IDS_B_CANNOTFORCECURRENT)), CString(MAKEINTRESOURCE(IDS_WARN_WARNING)));
 			return;

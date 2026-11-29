@@ -37,7 +37,7 @@ public:
 	bool m_isBaseRepo = false;
 	CString m_WorktreeName;
 	CString m_Path;
-	CGitHash m_Hash;
+	CGitHash m_Hash;//
 	CString m_Branch;
 	bool m_IsLocked = false;
 	CString m_LockedReason;

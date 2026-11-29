@@ -279,7 +279,10 @@ int CGitIndexList::GetFileStatus(CAutoRepository& repository, const CString& git
 		if (isSymlink && S_ISLNK(entry.m_Mode))
 		{
 			CStringA linkDestination;
-			if (!CPathUtils::ReadLink(CombinePath(gitdir, entry.m_FileName), &linkDestination) && !git_odb_hash(&actual, static_cast<LPCSTR>(linkDestination), linkDestination.GetLength(), GIT_OBJECT_BLOB) && !git_oid_cmp(&actual, entry.m_IndexHash))
+			git_object_id_options opts = GIT_OBJECT_ID_OPTIONS_INIT;
+			opts.object_type = GIT_OBJECT_BLOB;
+			opts.oid_type = git_repository_oid_type(repository);
+			if (!CPathUtils::ReadLink(CombinePath(gitdir, entry.m_FileName), &linkDestination) && !git_object_id_from_buffer(&actual, static_cast<LPCSTR>(linkDestination), linkDestination.GetLength(), &opts) && !git_oid_cmp(&actual, entry.m_IndexHash))
 			{
 				entry.m_ModifyTime = static_cast<int32_t>(CGit::filetime_to_time_t(time));
 				entry.m_ModifyTimeNanos = (time % 10000000) * 100;
@@ -450,7 +453,7 @@ int CGitHeadFileList::GetPackRef(const CString &gitdir)
 
 		if (!ref.IsEmpty())
 		{
-			CGitHash refHash = CGitHash::FromHexStr(hash);
+			CGitHash refHash = CGitHash::FromHexStr(hash, m_hashType);
 			if (!refHash.IsEmpty())
 				m_PackRefMap[CUnicodeUtils::GetUnicode(ref)] = refHash;
 		}
@@ -466,17 +469,43 @@ int CGitHeadFileList::GetPackRef(const CString &gitdir)
 	}
 	return 0;
 }
-int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
+int CGitHeadFileList::ReadHeadHashAndTree(const CString& gitdir, bool ignoreCase)
 {
-	ATLASSERT(m_Gitdir.IsEmpty() && m_HeadFile.IsEmpty() && m_Head.IsEmpty());
+	ATLASSERT(m_Gitdir.IsEmpty() && m_HeadFile.IsEmpty() && m_Head.IsEmpty() && m_RefTable.IsEmpty());
 
 	m_Gitdir = g_AdminDirMap.GetWorktreeAdminDir(gitdir);
+
+	if (CGit::GetFileModifyTime(m_Gitdir + L"reftable\\tables.list", &m_LastModifyTimeRefTable, nullptr, &m_LastFileSizeRefTable) == 0)
+	{
+		m_RefTable = m_Gitdir + L"reftable\\tables.list";
+
+		CAutoRepository repo(m_Gitdir);
+		if (int ret = git_repository_head_unborn(repo); ret == 1)
+			return 0;
+		else if (ret < 0)
+			return -1;
+
+		CAutoReference head;
+		if (git_repository_head(head.GetPointer(), repo) < 0)
+			return -1;
+
+		m_Head = git_reference_target(head);
+
+		return ReadTree(repo, ignoreCase);
+	}
 
 	m_HeadFile = m_Gitdir;
 	m_HeadFile += L"HEAD";
 
 	if (CGit::GetFileModifyTime(m_HeadFile, &m_LastModifyTimeHead, nullptr, &m_LastFileSizeHead))
 		return -1;
+
+	CString projectConfig = g_AdminDirMap.GetAdminDir(gitdir) + L"config";
+	CAutoConfig temp{ true };
+	
+	git_config_add_file_ondisk(temp, CGit::GetGitPathStringA(projectConfig), GIT_CONFIG_LEVEL_LOCAL, nullptr, FALSE);
+	if (CAutoBuf configValue; git_config_get_string_buf(configValue, temp, "extensions.objectformat") == 0 && std::string_view(configValue->ptr, configValue->size) == "sha256")
+		m_hashType = GIT_HASH_TYPE::GIT_HASH_SHA256;
 
 	CAutoFile hfile = CreateFile(m_HeadFile,
 		GENERIC_READ,
@@ -490,7 +519,7 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 		return -1;
 
 	DWORD size = 0;
-	unsigned char buffer[2 * GIT_HASH_SIZE];
+	unsigned char buffer[2 * GIT_HASH_MAX_SIZE];
 	ReadFile(hfile, buffer, static_cast<DWORD>(strlen("ref:")), &size, nullptr);
 	if (size != strlen("ref:"))
 		return -1;
@@ -526,12 +555,10 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 			{
 				m_bRefFromPackRefFile = true;
 				m_Head = m_PackRefMap[ref];
-				return 0;
+				return ReadTree(ignoreCase);
 			}
 
 			// unborn branch
-			m_Head.Empty();
-
 			return 0;
 		}
 
@@ -553,33 +580,45 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 
 			m_bRefFromPackRefFile = true;
 			m_Head = m_PackRefMap[ref];
-			return 0;
+			return ReadTree(ignoreCase);
 		}
 
-		ReadFile(href, buffer, 2 * GIT_HASH_SIZE, &size, nullptr);
-		if (size != 2 * GIT_HASH_SIZE)
+		ReadFile(href, buffer, 2 * CGitHash::HashLength(m_hashType), &size, nullptr);
+		if (size != 2 * static_cast<unsigned int>(CGitHash::HashLength(m_hashType)))
 			return -1;
 
-		m_Head = CGitHash::FromHexStr(std::string_view(reinterpret_cast<const char*>(buffer), size));
+		m_Head = CGitHash::FromHexStr(std::string_view(reinterpret_cast<const char*>(buffer), size), m_hashType);
 
 		m_LastModifyTimeRef = time;
 
-		return 0;
+		return ReadTree(ignoreCase);
 	}
 
-	ReadFile(hfile, buffer + static_cast<DWORD>(strlen("ref:")), 2 * GIT_HASH_SIZE - static_cast<DWORD>(strlen("ref:")), &size, nullptr);
-	if (size != 2 * GIT_HASH_SIZE - static_cast<DWORD>(strlen("ref:")))
+	ReadFile(hfile, buffer + static_cast<DWORD>(strlen("ref:")), 2 * CGitHash::HashLength(m_hashType) - static_cast<DWORD>(strlen("ref:")), &size, nullptr);
+	if (size != 2 * CGitHash::HashLength(m_hashType) - static_cast<DWORD>(strlen("ref:")))
 		return -1;
 
 	m_HeadRefFile.Empty();
 
-	m_Head = CGitHash::FromHexStr(std::string_view(reinterpret_cast<const char*>(buffer), 2 * GIT_HASH_SIZE));
+	m_Head = CGitHash::FromHexStr(std::string_view(reinterpret_cast<const char*>(buffer), 2 * CGitHash::HashLength(m_hashType)), m_hashType);
 
-	return 0;
+	return ReadTree(ignoreCase);
 }
 
 bool CGitHeadFileList::CheckHeadUpdate() const
 {
+	if (!m_RefTable.IsEmpty())
+	{
+		__int64 mtime = 0, size = -1;
+		if (CGit::GetFileModifyTime(m_RefTable, &mtime, nullptr, &size))
+			return true;
+
+		if (PathFileExists(m_RefTable + L".lock"))
+			return false;
+
+		return mtime != m_LastModifyTimeRefTable || size != m_LastFileSizeRefTable;
+	}
+
 	if (this->m_HeadFile.IsEmpty())
 		return true;
 
@@ -658,16 +697,16 @@ int CGitHeadFileList::ReadTreeRecursive(git_repository& repo, const git_tree* tr
 	return 0;
 }
 
-// ReadTree is/must only be executed on an empty list
 int CGitHeadFileList::ReadTree(bool ignoreCase)
 {
+	CAutoRepository repository{m_Gitdir};
+	return ReadTree(repository, ignoreCase);
+}
+
+// ReadTree is/must only be executed on an empty list
+int CGitHeadFileList::ReadTree(CAutoRepository& repository, bool ignoreCase)
+{
 	ATLASSERT(empty());
-
-	// unborn branch
-	if (m_Head.IsEmpty())
-		return 0;
-
-	CAutoRepository repository(m_Gitdir);
 	CAutoCommit commit;
 	CAutoTree tree;
 	bool ret = repository;
@@ -1102,7 +1141,7 @@ SHARED_TREE_PTR CGitHeadFileMap::CheckHeadAndUpdate(const CString& gitdir, bool 
 		return ptr;
 
 	auto newPtr = std::make_shared<CGitHeadFileList>();
-	if (newPtr->ReadHeadHash(gitdir) || newPtr->ReadTree(ignoreCase))
+	if (newPtr->ReadHeadHashAndTree(gitdir, ignoreCase))
 	{
 		SafeClear(gitdir);
 		return {};

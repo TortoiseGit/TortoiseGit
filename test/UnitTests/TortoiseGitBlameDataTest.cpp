@@ -32,7 +32,7 @@ INSTANTIATE_TEST_SUITE_P(CTortoiseGitBlameData, CTortoiseGitBlameDataRepositoryF
 
 namespace
 {
-	constexpr auto TEST_COMMIT = L"106b2e870129ed29a3213fb3c8ddf089ec9a9a82";
+	constexpr auto TEST_COMMIT = L"106b2e870129ed29a3213fb3c8ddf089ec9a9a82"; // TODO
 	const std::vector<const char*> kBlameContentTwoNewLines = { "dsad", "sad", "ds\xC3\xB6""d", "dssdddd", "dd", "sdas", "", "" };
 	const std::vector<const char*> kBlameContentTwoNewLinesUtf16 = { "dsad", "sad", "ds\xC3\xB6""d", "dssdddd", "dd", "sdas", "", "", "" };
 

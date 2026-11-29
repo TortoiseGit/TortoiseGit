@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2008-2019, 2023-2026 - TortoiseGit
+// Copyright (C) 2008-2020, 2023-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -21,10 +21,11 @@
 #include "GitLogCache.h"
 #include "registry.h"
 #include <intsafe.h>
+#include "Git.h"
 
 int static Compare(const void *p1, const void*p2)
 {
-	return memcmp(p1, p2, GIT_HASH_SIZE);
+	return memcmp(p1, p2, GIT_HASH_MAX_SIZE);
 }
 
 CLogCache::CLogCache()
@@ -116,9 +117,10 @@ int CLogCache::FetchCacheIndex(const CString& GitDir)
 		{
 			CString strLine;
 			CStdioFile file(m_GitDir + L"\\shallow", CFile::typeText | CFile::modeRead | CFile::shareDenyWrite);
+			const auto hashType = g_Git.GetCurrentRepoHashType();
 			while (file.ReadString(strLine))
 			{
-				CGitHash hash = CGitHash::FromHexStr(strLine);
+				CGitHash hash = CGitHash::FromHexStr(strLine, hashType);
 				if (hash.IsEmpty())
 					continue;
 
@@ -177,6 +179,9 @@ int CLogCache::FetchCacheIndex(const CString& GitDir)
 			break;
 
 		if( !CheckHeader(&m_pCacheIndex->m_Header))
+			break;
+
+		if (m_pCacheIndex->m_Header.m_DiffPercentage != static_cast<unsigned int>(CGit::ms_iSimilarityIndexThreshold))
 			break;
 
 		if (size_t len; SizeTMult(sizeof(SLogCacheIndexItem), m_pCacheIndex->m_Header.m_ItemCount, &len) != S_OK || SizeTAdd(len, sizeof(SLogCacheIndexHeader), &len) != S_OK || static_cast<size_t>(indexFileSize.QuadPart) != len)
@@ -372,6 +377,7 @@ int CLogCache::RebuildCacheFile()
 	Indexheader.m_Magic = LOG_INDEX_MAGIC;
 	Indexheader.m_Version = LOG_INDEX_VERSION;
 	Indexheader.m_ItemCount =0;
+	Indexheader.m_DiffPercentage = CGit::ms_iSimilarityIndexThreshold;
 
 	SLogCacheDataFileHeader dataheader;
 
@@ -396,7 +402,7 @@ int CLogCache::SaveCache()
 
 	BOOL bIsRebuild=false;
 
-	if (m_HashMap.empty() || (m_HashMap.size() == 1 && m_HashMap.find(CGitHash()) != m_HashMap.cend()))
+	if (m_HashMap.empty() || (m_HashMap.size() == 1 && m_HashMap.find(CGitHash()) != m_HashMap.cend()))//
 		return 0;
 
 	if( this->m_GitDir.IsEmpty())
@@ -500,7 +506,7 @@ int CLogCache::SaveCache()
 			}
 
 			SLogCacheIndexItem item;
-			item.m_Hash = (*i).second.m_CommitHash;
+			item.m_oid = (*i).second.m_CommitHash;
 			item.m_Offset = offset.QuadPart;
 
 			DWORD dwWritten = 0;
@@ -518,6 +524,7 @@ int CLogCache::SaveCache()
 		if (!m_pCacheIndex)
 			break;
 
+		m_pCacheIndex->m_Header.m_DiffPercentage = CGit::ms_iSimilarityIndexThreshold;
 		m_pCacheIndex->m_Header.m_ItemCount = header.m_ItemCount;
 
 		std::qsort(m_pCacheIndex->m_Item, m_pCacheIndex->m_Header.m_ItemCount, sizeof(SLogCacheIndexItem), Compare);

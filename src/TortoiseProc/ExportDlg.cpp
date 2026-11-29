@@ -74,7 +74,7 @@ BOOL CExportDlg::OnInitDialog()
 	CWnd* pHead = GetDlgItem(IDC_RADIO_HEAD);
 	CString headText;
 	pHead->GetWindowText(headText);
-	pHead->SetWindowText(headText + " (" + g_Git.GetCurrentBranch() + ")");
+	pHead->SetWindowText(headText + " (" + g_Git.GetCurrentBranch().transform([](auto name) { return name.IsEmpty() ? CString(L"detached") : name; }).value_or(L"error retrieving current branch") + ")");
 
 	AdjustControlSize(IDC_RADIO_BRANCH);
 	AdjustControlSize(IDC_RADIO_TAGS);

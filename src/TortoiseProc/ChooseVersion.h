@@ -231,7 +231,7 @@ protected:
 			m_ChooseVersioinTags.SetList(data->tags);
 			m_ChooseVersioinTags.SetCurSel(0);
 			if (auto pCurrentBranch = m_pWin->GetDlgItem(IDC_CURRENTBRANCH); pCurrentBranch)
-				pCurrentBranch->SetWindowText(g_Git.GetCurrentBranch());
+				pCurrentBranch->SetWindowText(g_Git.GetCurrentBranch().value_or(L""));
 		}
 
 		m_RadioBranch.EnableWindow(TRUE);

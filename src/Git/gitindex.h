@@ -42,7 +42,7 @@ struct CGitIndex
 	mutable uint32_t	m_ModifyTimeNanos;
 	uint16_t	m_Flags;
 	uint16_t	m_FlagsExtended;
-	CGitHash	m_IndexHash;
+	CGitHash	m_IndexHash;//
 	uint32_t	m_Size;
 	uint32_t	m_Mode;
 
@@ -173,7 +173,7 @@ public:
 struct CGitTreeItem
 {
 	CString	m_FileName;
-	CGitHash	m_Hash;
+	CGitHash	m_Hash;//
 	int			m_Flags;
 };
 
@@ -188,24 +188,28 @@ private:
 	__time64_t	m_LastModifyTimeHead = 0;
 	__time64_t	m_LastModifyTimeRef = 0;
 	__time64_t	m_LastModifyTimePackRef = 0;
+	__time64_t	m_LastModifyTimeRefTable = -1;
 
 	__int64		m_LastFileSizeHead = -1;
 	__int64		m_LastFileSizePackRef = -1;
+	__int64 m_LastFileSizeRefTable = -1;
 
+	GIT_HASH_TYPE m_hashType = GIT_HASH_TYPE::GIT_HASH_SHA1;
 	CString		m_HeadRefFile;
 	CGitHash	m_Head;
 	CString		m_HeadFile;
 	CString		m_Gitdir;
 	CString		m_PackRefFile;
+	CString		m_RefTable;
 	bool		m_bRefFromPackRefFile = false;
+	bool		m_bRepoHasRefTable = false;
 
 	std::map<CString,CGitHash> m_PackRefMap;
 
 public:
 	CGitHeadFileList() = default;
 
-	int ReadTree(bool ignoreCase);
-	int ReadHeadHash(const CString& gitdir);
+	int ReadHeadHashAndTree(const CString& gitdir, bool ignoreCase);
 	bool CheckHeadUpdate() const;
 
 	using std::vector<CGitTreeItem>::begin;
@@ -217,6 +221,8 @@ public:
 	using std::vector<CGitTreeItem>::operator[];
 
 private:
+	int ReadTree(bool ignoreCase);
+	int ReadTree(CAutoRepository& repo, bool ignoreCase);
 	int ReadTreeRecursive(git_repository& repo, const git_tree* tree, const CString& base);
 };
 

@@ -298,7 +298,7 @@ public:
 
 	HWND GetParentHWND();
 
-	CGitHash m_Rev1;
+	CGitHash m_Rev1;//
 	CGitHash m_Rev2;
 
 	/**
@@ -886,7 +886,7 @@ public:
 	void AddEntry(size_t arStatusArrayIndex, CTGitPath* path, WORD langID, int ListIndex);
 	void Clear();
 	int m_FileLoaded = 0;
-	CGitHash m_CurrentVersion;
+	CGitHash m_CurrentVersion;//
 	bool m_bDoNotAutoselectSubmodules = false;
 	bool m_bNoAutoselectMissing = false;
 	bool m_bEnableDblClick = true;

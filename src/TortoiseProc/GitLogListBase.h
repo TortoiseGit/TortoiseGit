@@ -245,6 +245,7 @@ public:
 				pParent->SendMessage(LOGLIST_RESET_WCREV);
 		}
 		m_wcRev.Clear();
+		m_wcRev.m_CommitHash = CGitHash(g_Git.GetCurrentRepoHashType());
 		m_wcRev.GetSubject().LoadString(IDS_LOG_WORKINGDIRCHANGES);
 		m_wcRev.m_Mark = L'-';
 		m_wcRev.GetBody().LoadString(IDS_LOG_FETCHINGSTATUS);
@@ -473,7 +474,7 @@ public:
 	int					m_ShowMask = 0;
 	std::atomic<CGitHash>	m_lastSelectedHash;
 	SelectionHistory	m_selectionHistory;
-	CGitHash			m_highlight;
+	CGitHash			m_highlight;//
 	int					m_ShowRefMask = LOGLIST_SHOWALLREFS;
 
 protected:
@@ -493,7 +494,10 @@ protected:
 			MessageBox(g_Git.GetGitLastErr(L"Could not get all refs."), L"TortoiseGit", MB_ICONERROR);
 		m_HashMap = newHashMap;
 
-		m_CurrentBranch=g_Git.GetCurrentBranch();
+		auto currentBranch = g_Git.GetCurrentBranch();
+		if (!currentBranch)
+			MessageBox(L"Could not get current branch:" + currentBranch.error(), L"TortoiseGit", MB_ICONERROR);
+		m_CurrentBranch = currentBranch.value_or(L"");
 
 		if (g_Git.GetHash(m_HeadHash, L"HEAD"))
 		{
@@ -704,7 +708,7 @@ protected:
 	CColors				m_Colors;
 
 	CString				m_CurrentBranch;
-	CGitHash			m_HeadHash;
+	CGitHash			m_HeadHash;//
 
 	DWORD				m_LineWidth = 0;
 	DWORD				m_NodeSize = 0;

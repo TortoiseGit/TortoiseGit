@@ -1695,7 +1695,7 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 		auto hashMapSharedPtr{ m_HashMap.load() };
 		const auto& hashMap = *hashMapSharedPtr;
 		const bool isHeadCommit = (pSelLogEntry->m_CommitHash == headHash);
-		CString currentBranchName = g_Git.GetCurrentBranch();
+		CString currentBranchName = g_Git.GetCurrentBranch().value_or(L"");
 		CString currentBranch = L"refs/heads/" + currentBranchName;
 		CTGitPath workingTree(g_Git.m_CurrentDir);
 		const bool isMergeActive = workingTree.IsMergeActive();
@@ -1962,7 +1962,7 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 				if (m_ContextMenuMask&GetContextMenuBit(ID_REPOBROWSE))
 					popup.AppendMenuIcon(ID_REPOBROWSE, IDS_LOG_BROWSEREPO, IDI_REPOBROWSE);
 
-				str.Format(IDS_LOG_POPUP_MERGEREV, static_cast<LPCWSTR>(currentBranchName));
+				str.Format(IDS_LOG_POPUP_MERGEREV, static_cast<LPCWSTR>(currentBranchName.IsEmpty() ? L"HEAD detached at (" + headHash.ToString(g_Git.GetShortHASHLength()) + L"...)" : currentBranchName));
 
 				if (m_ContextMenuMask&GetContextMenuBit(ID_MERGEREV) && !isHeadCommit && m_hasWC && !isMergeActive && !isStash)
 				{
@@ -1974,7 +1974,7 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 						popup.SetMenuItemData(ID_MERGEREV, reinterpret_cast<LONG_PTR>(&hashMap.find(pSelLogEntry->m_CommitHash)->second[index]));
 				}
 
-				str.Format(IDS_RESET_TO_THIS_FORMAT, static_cast<LPCWSTR>(currentBranchName));
+				str.Format(IDS_RESET_TO_THIS_FORMAT, static_cast<LPCWSTR>(currentBranchName.IsEmpty() ? CString(L"HEAD") : currentBranchName));
 
 				if (m_ContextMenuMask&GetContextMenuBit(ID_RESET) && m_hasWC && !isStash)
 					popup.AppendMenuIcon(ID_RESET, str, IDI_RESET);
@@ -2049,7 +2049,7 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 				if (m_ContextMenuMask&GetContextMenuBit(ID_CREATE_TAG) && !isStash)
 					popup.AppendMenuIcon(ID_CREATE_TAG,IDS_CREATE_TAG_AT_THIS , IDI_TAG);
 
-				str.Format(IDS_REBASE_THIS_FORMAT, static_cast<LPCWSTR>(currentBranchName));
+				str.Format(IDS_REBASE_THIS_FORMAT, static_cast<LPCWSTR>(currentBranchName.IsEmpty() ? L"HEAD (detached at " + headHash.ToString(g_Git.GetShortHASHLength()) + L"...)" : currentBranchName));
 
 				if (pSelLogEntry->m_CommitHash != headHash && m_hasWC && !isMergeActive && !isStash)
 					if(m_ContextMenuMask&GetContextMenuBit(ID_REBASE_TO_VERSION))
@@ -2163,7 +2163,7 @@ void CGitLogListBase::OnContextMenu(CWnd* pWnd, CPoint point)
 					{
 						CString head;
 						head.Format(L"HEAD~%d", FirstSelect - headindex);
-						CGitHash hashFirst;
+						CGitHash hashFirst;//
 						int ret = g_Git.GetHash(hashFirst, head);
 						head.Format(L"HEAD~%d",LastSelect-headindex);
 						CGitHash hash;
@@ -2943,7 +2943,7 @@ UINT CGitLogListBase::LogThread()
 				break;
 			}
 
-			CGitHash hash = CGitHash::FromRaw(commit.m_hash);
+			CGitHash hash = CGitHash::FromRaw(commit.m_oid.hash, commit.m_oid.algo);
 
 			GitRevLoglist* pRev = m_LogCache.GetCacheData(hash);
 			pRev->Parse(&commit, mailmap.get()); // better parse here than on GITLOG_END in LogDlg::OnLogListLoading for updating the DateSelectors
@@ -2951,7 +2951,7 @@ UINT CGitLogListBase::LogThread()
 			char* note = nullptr;
 			try
 			{
-				git_get_notes(commit.m_hash, &note);
+				git_get_notes(&commit.m_oid, &note);
 			}
 			catch (const char* msg)
 			{
@@ -3395,7 +3395,7 @@ LRESULT CGitLogListBase::OnScrollToRef(WPARAM wParam, LPARAM /*lParam*/)
 
 	const bool bShift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
-	CGitHash hash;
+	CGitHash hash;//
 	if (g_Git.GetHash(hash, *ref + L"^{}")) // add ^{} in order to get the correct SHA-1 (especially for signed tags)
 		MessageBox(g_Git.GetGitLastErr(L"Could not get hash of ref \"" + *ref + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
 
@@ -3457,7 +3457,7 @@ LRESULT CGitLogListBase::OnFindDialogMessage(WPARAM /*wParam*/, LPARAM /*lParam*
 		CString str;
 		str=m_pFindDialog->GetFindString();
 
-		CGitHash hash;
+		CGitHash hash;//
 
 		if(!str.IsEmpty())
 		{

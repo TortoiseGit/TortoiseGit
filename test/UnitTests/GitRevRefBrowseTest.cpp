@@ -20,6 +20,7 @@
 #include "stdafx.h"
 #include "RepositoryFixtures.h"
 #include "GitRevRefBrowser.h"
+#include "GitTestHashMapping.h"
 
 class GitRevRefBrowserCBasicGitWithTestRepoFixture : public CBasicGitWithTestRepoFixture
 {
@@ -29,10 +30,24 @@ class GitRevRefBrowserCBasicGitWithTestRepoBareFixture : public CBasicGitWithTes
 {
 };
 
+class GitRevRefBrowserCBasicGitWithTestReftableRepoFixture : public CBasicGitWithTestRepoFixture
+{
+public:
+	GitRevRefBrowserCBasicGitWithTestReftableRepoFixture() : CBasicGitWithTestRepoFixture(L"git-repo1.reftable") {};
+};
+
+class GitRevRefBrowserCBasicGitWithTestSHA256RepoFixture : public CBasicGitWithTestRepoFixture
+{
+public:
+	GitRevRefBrowserCBasicGitWithTestSHA256RepoFixture() : CBasicGitWithTestRepoFixture(L"git-repo1.sha256") {};
+};
+
 INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoFixture, testing::Values(GIT_CLI, LIBGIT2));
 INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoBareFixture, testing::Values(GIT_CLI, LIBGIT2));
+INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestReftableRepoFixture, testing::Values(GIT_CLI, LIBGIT2));
+INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestSHA256RepoFixture, testing::Values(GIT_CLI, LIBGIT2));
 
-static void GetGitRevRefMap()
+static void GetGitRevRefMap(const bool hasTreeRef, const GIT_HASH_TYPE hashType)
 {
 	g_Git.SetConfigValue(L"branch.master.description", L"test");
 	g_Git.SetConfigValue(L"branch.subdir/branch.description", L"multi\nline");
@@ -41,10 +56,10 @@ static void GetGitRevRefMap()
 	CString err;
 	EXPECT_EQ(0, GitRevRefBrowser::GetGitRevRefMap(refMap, 0, err));
 	EXPECT_STREQ(L"", err);
-	EXPECT_EQ(13U, refMap.size());
+	EXPECT_EQ(hasTreeRef ? 13U : 12U, refMap.size());
 
 	GitRevRefBrowser rev = refMap[L"refs/heads/master"];
-	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", rev.m_CommitHash.ToString());
+	EXPECT_STREQ(TestHash(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hashType), rev.m_CommitHash.ToString());
 	EXPECT_STREQ(L"Sven Strickroth", rev.GetAuthorName());
 	EXPECT_STREQ(L"2015-03-07 18:03:58", rev.GetAuthorDate().FormatGmt(L"%Y-%m-%d %H:%M:%S"));
 	EXPECT_STREQ(L"Sven Strickroth", rev.GetCommitterName());
@@ -55,7 +70,7 @@ static void GetGitRevRefMap()
 	EXPECT_TRUE(rev.IsCommit());
 
 	rev = refMap[L"refs/heads/signed-commit"];
-	EXPECT_STREQ(L"4c5c93d2a0b368bc4570d5ec02ab03b9c4334d44", rev.m_CommitHash.ToString());
+	EXPECT_STREQ(TestHash(L"4c5c93d2a0b368bc4570d5ec02ab03b9c4334d44", hashType), rev.m_CommitHash.ToString());
 	EXPECT_STREQ(L"Sven Strickroth", rev.GetAuthorName());
 	EXPECT_STREQ(L"2015-03-16 12:52:29", rev.GetAuthorDate().FormatGmt(L"%Y-%m-%d %H:%M:%S"));
 	EXPECT_STREQ(L"Sven Strickroth", rev.GetCommitterName());
@@ -66,7 +81,7 @@ static void GetGitRevRefMap()
 	EXPECT_TRUE(rev.IsCommit());
 
 	rev = refMap[L"refs/tags/also-signed"];
-	EXPECT_STREQ(L"e89cb722e0f9b2eb763bb059dc099ee6c502a6d8", rev.m_CommitHash.ToString());
+	EXPECT_STREQ(TestHash(L"e89cb722e0f9b2eb763bb059dc099ee6c502a6d8", hashType), rev.m_CommitHash.ToString());
 	EXPECT_STREQ(L"Sven Strickroth", rev.GetAuthorName());
 	EXPECT_STREQ(L"2015-03-04 17:45:40", rev.GetAuthorDate().FormatGmt(L"%Y-%m-%d %H:%M:%S"));
 	EXPECT_STREQ(L"Sven Strickroth", rev.GetCommitterName());
@@ -76,7 +91,7 @@ static void GetGitRevRefMap()
 	EXPECT_STREQ(L"", rev.m_Description);
 
 	rev = refMap[L"refs/heads/subdir/branch"];
-	EXPECT_STREQ(L"31ff87c86e9f6d3853e438cb151043f30f09029a", rev.m_CommitHash.ToString());
+	EXPECT_STREQ(TestHash(L"31ff87c86e9f6d3853e438cb151043f30f09029a", hashType), rev.m_CommitHash.ToString());
 	EXPECT_STREQ(L"Sven Strickroth", rev.GetAuthorName());
 	EXPECT_STREQ(L"2015-03-16 12:52:29", rev.GetAuthorDate().FormatGmt(L"%Y-%m-%d %H:%M:%S")); // used here, because author and commit time differ
 	EXPECT_STREQ(L"a", rev.GetCommitterName());
@@ -85,20 +100,23 @@ static void GetGitRevRefMap()
 	EXPECT_STREQ(L"", rev.m_UpstreamRef);
 	EXPECT_STREQ(L"multi\nline", rev.m_Description);
 
-	rev = refMap[L"refs/heads/tree-ref"];
-	EXPECT_STREQ(L"f4c67ced4099e490f2bd728dbc78a82582aa5ec4", rev.m_CommitHash.ToString());
-	EXPECT_STREQ(L"", rev.GetAuthorName());
-	EXPECT_EQ(0, rev.GetAuthorDate().GetTime());
-	EXPECT_STREQ(L"", rev.GetCommitterName());
-	EXPECT_EQ(0, rev.GetCommitterDate().GetTime());
-	EXPECT_STREQ(L"", rev.GetSubject());
-	EXPECT_FALSE(rev.IsCommit());
-	EXPECT_STREQ(L"", rev.m_UpstreamRef);
+	if (hasTreeRef)
+	{
+		rev = refMap[L"refs/heads/tree-ref"];
+		EXPECT_STREQ(TestHash(L"f4c67ced4099e490f2bd728dbc78a82582aa5ec4", hashType), rev.m_CommitHash.ToString());
+		EXPECT_STREQ(L"", rev.GetAuthorName());
+		EXPECT_EQ(0, rev.GetAuthorDate().GetTime());
+		EXPECT_STREQ(L"", rev.GetCommitterName());
+		EXPECT_EQ(0, rev.GetCommitterDate().GetTime());
+		EXPECT_STREQ(L"", rev.GetSubject());
+		EXPECT_FALSE(rev.IsCommit());
+		EXPECT_STREQ(L"", rev.m_UpstreamRef);
+	}
 
 	refMap.clear();
 	EXPECT_EQ(0, GitRevRefBrowser::GetGitRevRefMap(refMap, 0, err, [](const CString& refName) { return CStringUtils::StartsWith(refName, L"refs/heads/"); }));
 	EXPECT_STREQ(L"", err);
-	EXPECT_EQ(7U, refMap.size());
+	EXPECT_EQ(hasTreeRef ? 7U : 6U, refMap.size());
 	EXPECT_TRUE(refMap.find(L"refs/heads/master") != refMap.end());
 	for (auto it = refMap.cbegin(); it != refMap.cend(); ++it)
 		EXPECT_TRUE(CStringUtils::StartsWith(it->first, L"refs/heads/"));
@@ -121,10 +139,20 @@ static void GetGitRevRefMap()
 
 TEST_P(GitRevRefBrowserCBasicGitWithTestRepoFixture, GetGitRevRefMap)
 {
-	GetGitRevRefMap();
+	GetGitRevRefMap(true, GIT_HASH_TYPE::GIT_HASH_SHA1);
 }
 
 TEST_P(GitRevRefBrowserCBasicGitWithTestRepoBareFixture, GetGitRevRefMap)
 {
-	GetGitRevRefMap();
+	GetGitRevRefMap(true, GIT_HASH_TYPE::GIT_HASH_SHA1);
+}
+
+TEST_P(GitRevRefBrowserCBasicGitWithTestReftableRepoFixture, GetGitRevRefMap)
+{
+	GetGitRevRefMap(false, GIT_HASH_TYPE::GIT_HASH_SHA1);
+}
+
+TEST_P(GitRevRefBrowserCBasicGitWithTestSHA256RepoFixture, GetGitRevRefMap)
+{
+	GetGitRevRefMap(false, GIT_HASH_TYPE::GIT_HASH_SHA256);
 }

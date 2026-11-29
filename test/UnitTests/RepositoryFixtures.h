@@ -87,6 +87,7 @@ protected:
 		g_Git.m_IsUseGitDLL = m_Git.m_IsUseGitDLL;
 		g_Git.m_IsUseLibGit2 = m_Git.m_IsUseLibGit2;
 		g_Git.m_IsUseLibGit2_mask = m_Git.m_IsUseLibGit2_mask;
+		g_Git.m_hashType = m_Git.m_hashType;
 		// libgit relies on CWD being set to working tree
 		SetCurrentDirectory(m_Git.m_CurrentDir);
 

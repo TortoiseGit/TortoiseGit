@@ -103,7 +103,7 @@ TEST_P(GitIndexCBasicGitFixture, EmptyDir)
 }
 
 
-static void ReadAndCheckIndex(CGitIndexList& indexList, const CString& gitdir, unsigned int offset = 0)
+static void ReadAndCheckIndex(CGitIndexList& indexList, const CString& gitdir, const unsigned int offset = 0)
 {
 	EXPECT_EQ(0, indexList.ReadIndex(gitdir));
 	ASSERT_EQ(14 + offset, indexList.size());
@@ -272,6 +272,34 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	EXPECT_EQ(git_wc_status_conflicted, status.status);
 }
 
+static void ReadAndCheckIndexSHA256(CGitIndexList& indexList, const CString& gitdir, const unsigned int offset = 0)
+{
+	EXPECT_EQ(0, indexList.ReadIndex(gitdir));
+	ASSERT_EQ(14 + offset, indexList.size());
+
+	EXPECT_STREQ(L"ansi.txt", indexList[offset].m_FileName);
+	EXPECT_EQ(static_cast<uint32_t>(102), indexList[offset].m_Size);
+	EXPECT_EQ(8, indexList[offset].m_Flags);
+	EXPECT_EQ(0, indexList[offset].m_FlagsExtended);
+	EXPECT_STREQ(L"961bdffbfce1bc617fb594091c3229f1cc674d76", indexList[offset].m_IndexHash.ToString());
+	EXPECT_STREQ(L"copy/ansi.txt", indexList[1 + offset].m_FileName);
+	EXPECT_EQ(static_cast<uint32_t>(103), indexList[1 + offset].m_Size);
+	EXPECT_EQ(13, indexList[1 + offset].m_Flags);
+	EXPECT_EQ(0, indexList[1 + offset].m_FlagsExtended);
+	EXPECT_STREQ(L"4c44667203f943dc5dbdf3cb526cb7ec24f60c09", indexList[1 + offset].m_IndexHash.ToString());
+	EXPECT_STREQ(L"copy/utf16-le-nobom.txt", indexList[5 + offset].m_FileName);
+	EXPECT_EQ(static_cast<uint32_t>(218), indexList[5 + offset].m_Size);
+	EXPECT_EQ(23, indexList[5 + offset].m_Flags);
+	EXPECT_EQ(0, indexList[5 + offset].m_FlagsExtended);
+	EXPECT_STREQ(L"fbea9ccd85c33fcdb542d8c73f910ea0e70c3ddc", indexList[5 + offset].m_IndexHash.ToString());
+	EXPECT_STREQ(L"utf8-nobom.txt", indexList[13 + offset].m_FileName);
+	EXPECT_EQ(static_cast<uint32_t>(139), indexList[13 + offset].m_Size);
+	EXPECT_EQ(14, indexList[13 + offset].m_Flags);
+	EXPECT_EQ(0, indexList[13 + offset].m_FlagsExtended);
+	EXPECT_STREQ(L"c225b3f14869ec8b6da32d52bd15dba0b043031d", indexList[13 + offset].m_IndexHash.ToString());
+	EXPECT_FALSE(indexList.m_bHasConflicts);
+}
+
 TEST(GitIndex, SearchInSortVector)
 {
 	std::vector<CGitFileName> vector;
@@ -364,7 +392,7 @@ TEST(GitIndex, SearchInSortVector_IgnoreCase)
 	EXPECT_EQ(7U, SearchInSortVector(vector, L"tWo", 3, true));
 }
 
-static void CheckRangeInSortVector(bool ignoreCase)
+static void CheckRangeInSortVector(const bool ignoreCase)
 {
 	std::vector<CGitFileName> vector;
 

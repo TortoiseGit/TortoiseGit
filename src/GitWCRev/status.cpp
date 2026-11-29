@@ -247,7 +247,6 @@ int GetStatus(const wchar_t* path, GitWCRev_t& GitStat)
 	git_libgit2_opts(GIT_OPT_SET_SEARCH_PATH, GIT_CONFIG_LEVEL_SYSTEM, CUnicodeUtils::StdGetUTF8(systemConfig).c_str());
 	git_libgit2_opts(GIT_OPT_SET_SEARCH_PATH, GIT_CONFIG_LEVEL_GLOBAL, CUnicodeUtils::StdGetUTF8(GetHomePath()).c_str());
 	git_libgit2_opts(GIT_OPT_SET_SEARCH_PATH, GIT_CONFIG_LEVEL_XDG, CUnicodeUtils::StdGetUTF8(GetXDGConfigPath()).c_str());
-	git_libgit2_opts(GIT_OPT_SET_SEARCH_PATH, GIT_CONFIG_LEVEL_PROGRAMDATA, L"");
 
 	std::string pathA = CUnicodeUtils::StdGetUTF8(path);
 	CAutoBuf dotgitdir;
@@ -258,6 +257,9 @@ int GetStatus(const wchar_t* path, GitWCRev_t& GitStat)
 	if (repo.Open(dotgitdir->ptr))
 		return ERR_NOWC;
 
+	if (git_repository_oid_type(repo) != GIT_OID_SHA1)
+		return ERR_GIT_ERR;
+
 	if (git_repository_is_bare(repo))
 		return ERR_NOWC;
 
@@ -265,8 +267,8 @@ int GetStatus(const wchar_t* path, GitWCRev_t& GitStat)
 		return ERR_GIT_ERR;
 	else if (ret == 1)
 	{
-		memset(GitStat.HeadHashReadable, '0', sizeof(GitStat.HeadHashReadable));
-		GitStat.HeadHashReadable[sizeof(GitStat.HeadHashReadable) - 1] = '\0';
+		git_oid emptyOid = { static_cast<unsigned char>(git_repository_oid_type(repo)) };
+		git_oid_tostr(GitStat.HeadHashReadable, sizeof(GitStat.HeadHashReadable), &emptyOid);
 		GitStat.bIsUnborn = TRUE;
 
 		CAutoReference symbolicHead;

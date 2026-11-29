@@ -538,9 +538,6 @@ void CShellExt::InsertGitMenu(BOOL istop, HMENU menu, UINT pos, UINT_PTR id, UIN
 	{
 		// get branch name
 		CTGitPath path(folder_.empty() ? files_.front().c_str() : folder_.c_str());
-		CString sProjectRoot;
-		CString sBranchName;
-
 		if (path.GetAdminDirMask() & ITEMIS_SUBMODULE)
 		{
 			if (istop)
@@ -551,22 +548,52 @@ void CShellExt::InsertGitMenu(BOOL istop, HMENU menu, UINT pos, UINT_PTR id, UIN
 			wcscat_s(menutextbuffer, stringtablebuffer);
 		}
 
-		if (path.HasAdminDir(&sProjectRoot) && !CGit::GetCurrentBranchFromFile(sProjectRoot, sBranchName))
+		CString sBranchName;
+		do
 		{
-			if (sBranchName.GetLength() == 2 * GIT_HASH_SIZE)
+			CString sProjectRoot;
+			if (!path.HasAdminDir(&sProjectRoot) || !g_Git.m_IsUseLibGit2)
+				break;
+
+			CAutoRepository repo{ sProjectRoot };
+			if (!repo)
 			{
-				// if SHA1 only show 4 first bytes
-				BOOL bIsSha1 = TRUE;
-				for (int i = 0; i < 2 * GIT_HASH_SIZE; ++i)
-					if ( !iswxdigit(sBranchName[i]) )
-					{
-						bIsSha1 = FALSE;
-						break;
-					}
-				if (bIsSha1)
-					sBranchName = sBranchName.Left(g_Git.GetShortHASHLength()) + L"...";
+				CTraceToOutputDebugString::Instance()(__FUNCTION__ ": Shell :: Open repository failed: %s\n", static_cast<LPCWSTR>(CGit::GetLibGit2LastErr()));
+				break;
 			}
 
+			if (int ret = git_repository_head_detached(repo); ret == 1)
+			{
+				CAutoReference head;
+				if (git_repository_head(head.GetPointer(), repo) < 0)
+				{
+					CTraceToOutputDebugString::Instance()(__FUNCTION__ ": Shell :: Reading head failed: %s\n", static_cast<LPCWSTR>(CGit::GetLibGit2LastErr()));
+					break;
+				}
+
+				auto oid = git_reference_target(head);
+				if (!oid)
+					break;
+
+				sBranchName = CGitHash(oid).ToString(g_Git.GetShortHASHLength()) + L"...";
+				break;
+			}
+			else if (ret < 0)
+			{
+				CTraceToOutputDebugString::Instance()(__FUNCTION__ ": Shell :: Checking whether repository has detached head failed: %s\n", static_cast<LPCWSTR>(CGit::GetLibGit2LastErr()));
+				break;
+			}
+
+			const auto currentBranch = CGit::GetCurrentBranch(repo);
+			if (!currentBranch)
+			{
+				CTraceToOutputDebugString::Instance()(__FUNCTION__ ": Shell :: Getting current branch failed: %s\n", currentBranch.error());
+				break;
+			}
+			sBranchName = currentBranch.value();
+		} while (false);
+		if (!sBranchName.IsEmpty())
+		{
 			// sanity check
 			if (sBranchName.GetLength() > 64)
 				sBranchName = sBranchName.Left(64) + L"...";
@@ -601,7 +628,7 @@ void CShellExt::InsertGitMenu(BOOL istop, HMENU menu, UINT pos, UINT_PTR id, UIN
 		if (!sPath.empty())
 		{
 			// add the path of the saved file
-			wchar_t compact[2 * GIT_HASH_SIZE] = { 0 };
+			wchar_t compact[2 * GIT_HASH_MAX_SIZE] = { 0 };
 			PathCompactPathEx(compact, sPath.c_str(), _countof(compact) - 1, 0);
 			MAKESTRING(IDS_MENUDIFFNOW);
 			CString sMenu;

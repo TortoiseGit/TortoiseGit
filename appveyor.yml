@@ -29,7 +29,7 @@ build_script:
 - cd ext\libgit2
 - git config --global user.email "dummy@example.com"
 - git config --global user.name "Dummy Name"
-- for %%G in (..\libgit2-*.patch) do ( type %%G | git am )
+- for %%G in (..\libgit2-*.patch) do ( type %%G | git am --3way )
 - git config --unset --global user.email
 - git config --unset --global user.name
 - cd ..\..

@@ -1145,7 +1145,7 @@ void CRevisionGraphWnd::OnContextMenu(CWnd* /*pWnd*/, CPoint point)
 	{
 		AppendMenu(popup, IDS_LOG_BROWSEREPO, ID_BROWSEREPO);
 
-		CString currentBranch = g_Git.GetCurrentBranch();
+		CString currentBranch = g_Git.GetCurrentBranch().value_or(L"");
 		CGit::REF_TYPE refType = CGit::LOCAL_BRANCH;
 		branchNames = GetFriendRefNames(m_SelectedEntry1, &currentBranch, &refType);
 		if (branchNames.size() == 1)
@@ -1309,7 +1309,7 @@ void CRevisionGraphWnd::OnContextMenu(CWnd* /*pWnd*/, CPoint point)
 		break;
 	case ID_COMPAREWT:
 		if (m_SelectedEntry1)
-			CompareRevs(CGitHash().ToString());
+			CompareRevs(CGitHash().ToString());//
 		break;
 	}
 }

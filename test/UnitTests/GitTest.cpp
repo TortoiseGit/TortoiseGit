@@ -21,6 +21,19 @@
 #include "Git.h"
 #include "StringUtils.h"
 #include "RepositoryFixtures.h"
+#include "GitTestHashMapping.h"
+
+class CBasicGitWithTestReftableRepoFixture : public CBasicGitWithTestRepoFixture
+{
+public:
+	CBasicGitWithTestReftableRepoFixture() : CBasicGitWithTestRepoFixture(L"git-repo1.reftable") {};
+};
+
+class CBasicGitWithTestSHA256RepoFixture : public CBasicGitWithTestRepoFixture
+{
+public:
+	CBasicGitWithTestSHA256RepoFixture() : CBasicGitWithTestRepoFixture(L"git-repo1.sha256") {};
+};
 
 // For performance reason, turn LIBGIT off by default,
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithEmptyRepositoryFixture, testing::Values(GIT_CLI, /*LIBGIT,*/ LIBGIT2, LIBGIT2_ALL));
@@ -28,6 +41,8 @@ INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithEmptyBareRepositoryFixture, testing:
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithTestRepoFixture, testing::Values(GIT_CLI, LIBGIT, LIBGIT2, LIBGIT2_ALL));
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithTestRepoBareFixture, testing::Values(GIT_CLI, LIBGIT, LIBGIT2, LIBGIT2_ALL));
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithSubmoduleRepositoryFixture, testing::Values(GIT_CLI, /*LIBGIT,*/ LIBGIT2, LIBGIT2_ALL));
+INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithTestReftableRepoFixture, testing::Values(GIT_CLI, LIBGIT, LIBGIT2, LIBGIT2_ALL));
+INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithTestSHA256RepoFixture, testing::Values(GIT_CLI, LIBGIT, LIBGIT2, LIBGIT2_ALL));
 
 TEST(CGit, RunSet)
 {
@@ -373,7 +388,7 @@ TEST(CGit, GetRepository)
 
 TEST_P(CBasicGitWithEmptyRepositoryFixture, IsInitRepos_GetInitAddList)
 {
-	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch());
+	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch().value());
 
 	CString output;
 	CString testFile = m_Dir.GetTempDir() + L"\\test.txt";
@@ -399,10 +414,10 @@ TEST_P(CBasicGitWithEmptyRepositoryFixture, IsInitRepos_GetInitAddList)
 
 	EXPECT_FALSE(m_Git.IsInitRepos());
 
-	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch());
+	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch().value());
 }
 
-TEST_P(CBasicGitWithTestRepoFixture, IsInitRepos)
+static void IsInitRepos(CGit& m_Git)
 {
 	EXPECT_FALSE(m_Git.IsInitRepos());
 
@@ -411,6 +426,74 @@ TEST_P(CBasicGitWithTestRepoFixture, IsInitRepos)
 	EXPECT_STRNE(L"", output);
 
 	EXPECT_TRUE(m_Git.IsInitRepos());
+}
+
+TEST_P(CBasicGitWithTestRepoFixture, IsInitRepos)
+{
+	IsInitRepos(m_Git);
+}
+
+TEST_P(CBasicGitWithTestReftableRepoFixture, IsInitRepos)
+{
+	IsInitRepos(m_Git);
+}
+
+static void IsDetachedHead(CGit& m_Git)
+{
+	auto detachedHead = m_Git.IsDetachedHead();
+	ASSERT_TRUE(detachedHead.has_value());
+	EXPECT_FALSE(detachedHead.value());
+
+	CString output;
+	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout 35c91b4ae2f77f4f21a7aba56d3c473c705d89e6", &output, CP_UTF8));
+	EXPECT_STRNE(L"", output);
+
+	detachedHead = m_Git.IsDetachedHead();
+	ASSERT_TRUE(detachedHead.has_value());
+	EXPECT_TRUE(detachedHead.value());
+
+	output.Empty();
+	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
+	EXPECT_STRNE(L"", output);
+
+	detachedHead = m_Git.IsDetachedHead();
+	ASSERT_TRUE(detachedHead.has_value());
+	EXPECT_FALSE(detachedHead.value());
+}
+
+TEST_P(CBasicGitWithTestRepoFixture, IsDetachedHead)
+{
+	IsDetachedHead(m_Git);
+}
+
+TEST_P(CBasicGitWithTestReftableRepoFixture, IsDetachedHead)
+{
+	IsDetachedHead(m_Git);
+}
+
+TEST_P(CBasicGitWithTestRepoFixture, GetCurrentRepoHashType)
+{
+	EXPECT_EQ(GIT_HASH_TYPE::GIT_HASH_SHA1, m_Git.GetCurrentRepoHashType());
+}
+
+TEST_P(CBasicGitWithEmptyRepositoryFixture, GetCurrentRepoHashType)
+{
+	EXPECT_EQ(GIT_HASH_TYPE::GIT_HASH_SHA1, m_Git.GetCurrentRepoHashType());
+}
+
+TEST_P(CBasicGitWithTestRepoBareFixture, GetCurrentRepoHashType)
+{
+	EXPECT_EQ(GIT_HASH_TYPE::GIT_HASH_SHA1, m_Git.GetCurrentRepoHashType());
+}
+
+TEST_P(CBasicGitWithTestReftableRepoFixture, GetCurrentRepoHashType)
+{
+	EXPECT_EQ(GIT_HASH_TYPE::GIT_HASH_SHA1, m_Git.GetCurrentRepoHashType());
+}
+
+TEST_P(CBasicGitWithTestSHA256RepoFixture, GetCurrentRepoHashType)
+{
+	EXPECT_EQ(GIT_HASH_TYPE::GIT_HASH_SHA256, m_Git.GetCurrentRepoHashType());
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, HasWorkingTreeConflicts)
@@ -445,39 +528,43 @@ TEST_P(CBasicGitWithTestRepoFixture, HasWorkingTreeConflicts)
 	EXPECT_EQ(TRUE, m_Git.HasWorkingTreeConflicts());
 }
 
-TEST_P(CBasicGitWithTestRepoFixture, GetCurrentBranch)
+static void GetCurrentBranch(CGit& m_Git)
 {
-	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch());
-	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch(true));
+	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch().value());
 
 	CString output;
 	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout simple-conflict", &output, CP_UTF8));
-	EXPECT_STREQ(L"simple-conflict", m_Git.GetCurrentBranch());
-	EXPECT_STREQ(L"simple-conflict", m_Git.GetCurrentBranch(true));
+	EXPECT_STREQ(L"simple-conflict", m_Git.GetCurrentBranch().value());
 
 	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout subdir/branch", &output, CP_UTF8));
-	EXPECT_STREQ(L"subdir/branch", m_Git.GetCurrentBranch());
-	EXPECT_STREQ(L"subdir/branch", m_Git.GetCurrentBranch(true));
+	EXPECT_STREQ(L"subdir/branch", m_Git.GetCurrentBranch().value());
 
 	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout 560deea87853158b22d0c0fd73f60a458d47838a", &output, CP_UTF8));
-	EXPECT_STREQ(L"(no branch)", m_Git.GetCurrentBranch());
-	EXPECT_STREQ(L"560deea87853158b22d0c0fd73f60a458d47838a", m_Git.GetCurrentBranch(true));
+	EXPECT_STREQ(L"", m_Git.GetCurrentBranch().value());
 
 	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -b mäin 560deea87853158b22d0c0fd73f60a458d47838a", &output, CP_UTF8));
-	EXPECT_STREQ(L"mäin", m_Git.GetCurrentBranch());
+	EXPECT_STREQ(L"mäin", m_Git.GetCurrentBranch().value());
 
 	output.Empty();
 	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
 	EXPECT_STRNE(L"", output);
 
-	EXPECT_STREQ(L"orphanic", m_Git.GetCurrentBranch());
-	EXPECT_STREQ(L"orphanic", m_Git.GetCurrentBranch(true));
+	EXPECT_STREQ(L"orphanic", m_Git.GetCurrentBranch().value());
+}
+
+TEST_P(CBasicGitWithTestRepoFixture, GetCurrentBranch)
+{
+	GetCurrentBranch(m_Git);
+}
+
+TEST_P(CBasicGitWithTestReftableRepoFixture, GetCurrentBranch)
+{
+	GetCurrentBranch(m_Git);
 }
 
 TEST_P(CBasicGitWithTestRepoBareFixture, GetCurrentBranch)
 {
-	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch());
-	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch(true));
+	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch().value());
 }
 
 static void IsLocalBranch(CGit& m_Git)
@@ -701,7 +788,7 @@ TEST_P(CBasicGitWithTestRepoBareFixture, GetRemotePushBranch)
 	GetRemotePushBranch(m_Git);
 }
 
-static void IsUnbornBranch(CGit& m_Git)
+static void IsUnbornBranchBasic(CGit& m_Git)
 {
 	EXPECT_FALSE(m_Git.IsUnbornBranch(L""));
 	EXPECT_FALSE(m_Git.IsUnbornBranch(L"HEAD"));
@@ -711,9 +798,9 @@ static void IsUnbornBranch(CGit& m_Git)
 	EXPECT_FALSE(m_Git.IsUnbornBranch(L"non-existing"));
 }
 
-TEST_P(CBasicGitWithTestRepoFixture, IsUnbornBranch)
+static void IsUnbornBranch(CGit& m_Git)
 {
-	IsUnbornBranch(m_Git);
+	IsUnbornBranchBasic(m_Git);
 
 	CString output;
 	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
@@ -725,12 +812,22 @@ TEST_P(CBasicGitWithTestRepoFixture, IsUnbornBranch)
 	EXPECT_FALSE(m_Git.IsUnbornBranch(L"master"));
 }
 
-TEST_P(CBasicGitWithTestRepoBareFixture, IsUnbornBranch)
+TEST_P(CBasicGitWithTestRepoFixture, IsUnbornBranch)
 {
 	IsUnbornBranch(m_Git);
 }
 
-static void FETCHHEAD(CGit& m_Git, bool isBare)
+TEST_P(CBasicGitWithTestRepoBareFixture, IsUnbornBranch)
+{
+	IsUnbornBranchBasic(m_Git);
+}
+
+TEST_P(CBasicGitWithTestReftableRepoFixture, IsUnbornBranch)
+{
+	IsUnbornBranch(m_Git);
+}
+
+static void FETCHHEAD(CGit& m_Git, bool isBare, bool hasTreeRef, GIT_HASH_TYPE hashType)
 {
 	CString repoDir = m_Git.m_CurrentDir;
 	if (!isBare)
@@ -738,10 +835,10 @@ static void FETCHHEAD(CGit& m_Git, bool isBare)
 
 	STRING_VECTOR list;
 	EXPECT_EQ(0, m_Git.GetBranchList(list, nullptr));
-	EXPECT_EQ(7U, list.size());
+	EXPECT_EQ(hasTreeRef ? 7U : 6U, list.size());
 	list.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(list, nullptr, CGit::BRANCH_LOCAL_F));
-	EXPECT_EQ(7U, list.size());
+	EXPECT_EQ(hasTreeRef ? 7U : 6U, list.size());
 
 	EXPECT_STREQ(L"HEAD", m_Git.FixBranchName(L"HEAD"));
 	EXPECT_STREQ(L"master", m_Git.FixBranchName(L"master"));
@@ -755,19 +852,25 @@ static void FETCHHEAD(CGit& m_Git, bool isBare)
 	CGitHash hash;
 	EXPECT_NE(0, m_Git.GetHash(hash, L"FETCH_HEAD"));
 
+	const auto masterHash = TestHash(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", hashType);
+	const auto extendHooksHash = hashType == GIT_HASH_TYPE::GIT_HASH_SHA1 ? L"737878a4e2eabfa4fab580867c2b060c70999d31" : L"737878a4e2eabfa4fab580867c2b060c70999d31737878a4e2eabfa4fab58086";
+
+	const CString masterLine = CString(masterHash) + L"\t\tbranch 'master' of https://code.google.com/p/tortoisegit\n";
+	const CString extendHooksLine = CString(extendHooksHash) + L"\tnot-for-merge\tbranch 'extend_hooks' of https://code.google.com/p/tortoisegit\n";
+
 	CString testFile = repoDir + L"\\FETCH_HEAD";
-	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb		branch 'master' of https://code.google.com/p/tortoisegit\n737878a4e2eabfa4fab580867c2b060c70999d31	not-for-merge	branch 'extend_hooks' of https://code.google.com/p/tortoisegit\n"));
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, masterLine + extendHooksLine));
 
 	list.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(list, nullptr));
-	EXPECT_EQ(7U, list.size());
+	EXPECT_EQ(hasTreeRef ? 7U : 6U, list.size());
 	list.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(list, nullptr, CGit::BRANCH_LOCAL_F));
-	EXPECT_EQ(8U, list.size());
+	EXPECT_EQ(hasTreeRef ? 8U : 7U, list.size());
 
 	EXPECT_STREQ(L"master", m_Git.FixBranchName(L"master"));
 	EXPECT_STREQ(L"non-existing", m_Git.FixBranchName(L"non-existing"));
-	EXPECT_STREQ(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", m_Git.FixBranchName(L"FETCH_HEAD"));
+	EXPECT_STREQ(masterHash, m_Git.FixBranchName(L"FETCH_HEAD"));
 	branch = L"HEAD";
 	EXPECT_STREQ(L"HEAD", m_Git.FixBranchName_Mod(branch));
 	EXPECT_STREQ(L"HEAD", branch);
@@ -778,58 +881,78 @@ static void FETCHHEAD(CGit& m_Git, bool isBare)
 	EXPECT_STREQ(L"non-existing", m_Git.FixBranchName_Mod(branch));
 	EXPECT_STREQ(L"non-existing", branch);
 	branch = L"FETCH_HEAD";
-	EXPECT_STREQ(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", m_Git.FixBranchName_Mod(branch));
-	EXPECT_STREQ(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", branch);
+	EXPECT_STREQ(masterHash, m_Git.FixBranchName_Mod(branch));
+	EXPECT_STREQ(masterHash, branch);
 	EXPECT_EQ(0, m_Git.GetHash(hash, L"FETCH_HEAD"));
-	EXPECT_STREQ(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", hash.ToString());
+	EXPECT_STREQ(masterHash, hash.ToString());
 
-	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"737878a4e2eabfa4fab580867c2b060c70999d31	not-for-merge	branch 'extend_hooks' of https://code.google.com/p/tortoisegit\nb9ef30183497cdad5c30b88d32dc1bed7951dfeb		branch 'master' of https://code.google.com/p/tortoisegit\n"));
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, extendHooksLine + masterLine));
 
 	list.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(list, nullptr));
-	EXPECT_EQ(7U, list.size());
+	EXPECT_EQ(hasTreeRef ? 7U : 6U, list.size());
 	list.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(list, nullptr, CGit::BRANCH_LOCAL_F));
-	EXPECT_EQ(8U, list.size());
+	EXPECT_EQ(hasTreeRef ? 8U : 7U, list.size());
 
-	EXPECT_STREQ(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", m_Git.FixBranchName(L"FETCH_HEAD"));
+	EXPECT_STREQ(masterHash, m_Git.FixBranchName(L"FETCH_HEAD"));
 	branch = L"FETCH_HEAD";
-	EXPECT_STREQ(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", m_Git.FixBranchName_Mod(branch));
-	EXPECT_STREQ(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", branch);
+	EXPECT_STREQ(masterHash, m_Git.FixBranchName_Mod(branch));
+	EXPECT_STREQ(masterHash, branch);
 	// libgit2 fails here
 	//EXPECT_EQ(0, m_Git.GetHash(hash, L"FETCH_HEAD"));
-	//EXPECT_STREQ(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", hash.ToString());
+	//EXPECT_STREQ(masterHash, hash.ToString());
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, FETCHHEAD)
 {
-	FETCHHEAD(m_Git, false);
+	FETCHHEAD(m_Git, false, true, GIT_HASH_TYPE::GIT_HASH_SHA1);
 }
 
 TEST_P(CBasicGitWithTestRepoBareFixture, FETCHHEAD)
 {
-	FETCHHEAD(m_Git, true);
+	FETCHHEAD(m_Git, true, true, GIT_HASH_TYPE::GIT_HASH_SHA1);
+}
+
+TEST_P(CBasicGitWithTestReftableRepoFixture, FETCHHEAD)
+{
+	FETCHHEAD(m_Git, false, false, GIT_HASH_TYPE::GIT_HASH_SHA1);
+}
+
+TEST_P(CBasicGitWithTestSHA256RepoFixture, FETCHHEAD)
+{
+	FETCHHEAD(m_Git, false, false, GIT_HASH_TYPE::GIT_HASH_SHA256);
+}
+
+static void IsFastForward(CGit& m_Git, GIT_HASH_TYPE hashType)
+{
+	CGitHash commonAncestor;
+	EXPECT_TRUE(m_Git.IsFastForward(L"origin/master", L"master", &commonAncestor));
+	EXPECT_STREQ(TestHash(L"a9d53b535cb49640a6099860ac4999f5a0857b91", hashType), commonAncestor.ToString());
+
+	EXPECT_FALSE(m_Git.IsFastForward(L"simple-conflict", L"master", &commonAncestor));
+	EXPECT_STREQ(TestHash(L"b02add66f48814a73aa2f0876d6bbc8662d6a9a8", hashType), commonAncestor.ToString());
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, IsFastForward)
 {
-	CGitHash commonAncestor;
-	EXPECT_TRUE(m_Git.IsFastForward(L"origin/master", L"master", &commonAncestor));
-	EXPECT_STREQ(L"a9d53b535cb49640a6099860ac4999f5a0857b91", commonAncestor.ToString());
-
-	EXPECT_FALSE(m_Git.IsFastForward(L"simple-conflict", L"master", &commonAncestor));
-	EXPECT_STREQ(L"b02add66f48814a73aa2f0876d6bbc8662d6a9a8", commonAncestor.ToString());
+	IsFastForward(m_Git, GIT_HASH_TYPE::GIT_HASH_SHA1);
 }
 
-static void GetHash(CGit& m_Git, bool orphanedBranch)
+TEST_P(CBasicGitWithTestSHA256RepoFixture, IsFastForward)
+{
+	IsFastForward(m_Git, GIT_HASH_TYPE::GIT_HASH_SHA256);
+}
+
+static void GetHash(CGit& m_Git, bool orphanedBranch, GIT_HASH_TYPE hashType)
 {
 	CGitHash hash;
 	if (!orphanedBranch)
 	{
 		EXPECT_EQ(0, m_Git.GetHash(hash, L"HEAD"));
-		EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hash.ToString());
+		EXPECT_STREQ(TestHash(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hashType), hash.ToString());
 		EXPECT_EQ(0, m_Git.GetHash(hash, L"HEAD~1"));
-		EXPECT_STREQ(L"1fc3c9688e27596d8717b54f2939dc951568f6cb", hash.ToString());
+		EXPECT_STREQ(TestHash(L"1fc3c9688e27596d8717b54f2939dc951568f6cb", hashType), hash.ToString());
 	}
 	else
 	{
@@ -837,23 +960,25 @@ static void GetHash(CGit& m_Git, bool orphanedBranch)
 		EXPECT_TRUE(hash.IsEmpty());
 		EXPECT_NE(0, m_Git.GetHash(hash, L"HEAD~1"));
 	}
-	EXPECT_EQ(0, m_Git.GetHash(hash, L"ff1fbef1a54a9849afd4a5e94d2ca4d80d5b96c2"));
-	EXPECT_STREQ(L"ff1fbef1a54a9849afd4a5e94d2ca4d80d5b96c2", hash.ToString());
+	EXPECT_EQ(0, m_Git.GetHash(hash, TestHash(L"ff1fbef1a54a9849afd4a5e94d2ca4d80d5b96c2", hashType)));
+	EXPECT_STREQ(TestHash(L"ff1fbef1a54a9849afd4a5e94d2ca4d80d5b96c2", hashType), hash.ToString());
 	EXPECT_EQ(0, m_Git.GetHash(hash, L"master"));
-	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hash.ToString());
+	EXPECT_STREQ(TestHash(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hashType), hash.ToString());
 	EXPECT_EQ(0, m_Git.GetHash(hash, L"origin/master"));
-	EXPECT_STREQ(L"a9d53b535cb49640a6099860ac4999f5a0857b91", hash.ToString());
-	EXPECT_EQ(0, m_Git.GetHash(hash, L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd"));
-	EXPECT_STREQ(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hash.ToString());
+	EXPECT_STREQ(TestHash(L"a9d53b535cb49640a6099860ac4999f5a0857b91", hashType), hash.ToString());
+	EXPECT_EQ(0, m_Git.GetHash(hash, TestHash(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType)));
+	EXPECT_STREQ(TestHash(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType), hash.ToString());
 	EXPECT_EQ(0, m_Git.GetHash(hash, L"normal-tag"));
-	EXPECT_STREQ(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", hash.ToString());
+	EXPECT_STREQ(TestHash(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", hashType), hash.ToString());
 	EXPECT_EQ(0, m_Git.GetHash(hash, L"all-files-signed"));
-	EXPECT_STREQ(L"ab555b2776c6b700ad93848d0dd050e7d08be779", hash.ToString()); // maybe we need automatically to dereference it
+	EXPECT_STREQ(TestHash(L"ab555b2776c6b700ad93848d0dd050e7d08be779", hashType), hash.ToString()); // maybe we need automatically to dereference it
 	EXPECT_EQ(0, m_Git.GetHash(hash, L"all-files-signed^{}"));
-	EXPECT_STREQ(L"313a41bc88a527289c87d7531802ab484715974f", hash.ToString());
+	EXPECT_STREQ(TestHash(L"313a41bc88a527289c87d7531802ab484715974f", hashType), hash.ToString());
 
-	EXPECT_EQ(0, m_Git.GetHash(hash, L"fab555b2776c6b700fffffffffcccccaaaafe779")); // a hash that does not exist, we don't check for it's existance
-	EXPECT_STREQ(L"fab555b2776c6b700fffffffffcccccaaaafe779", hash.ToString());
+	const auto nonExistingHash = hashType == GIT_HASH_TYPE::GIT_HASH_SHA256 ? L"fab555b2776c6b700fffffffffcccccaaaafe779" L"deadbeefdeadbeefdeadbeef" : L"fab555b2776c6b700fffffffffcccccaaaafe779";
+
+	EXPECT_EQ(0, m_Git.GetHash(hash, nonExistingHash)); // a hash that does not exist, we don't check for its existence
+	EXPECT_STREQ(nonExistingHash, hash.ToString());
 
 	EXPECT_NE(0, m_Git.GetHash(hash, L""));
 	EXPECT_NE(0, m_Git.GetHash(hash, L"non-existing"));
@@ -862,12 +987,17 @@ static void GetHash(CGit& m_Git, bool orphanedBranch)
 
 TEST_P(CBasicGitWithTestRepoFixture, GetHash)
 {
-	GetHash(m_Git, false);
+	GetHash(m_Git, false, GIT_HASH_TYPE::GIT_HASH_SHA1);
 }
 
 TEST_P(CBasicGitWithTestRepoBareFixture, GetHash)
 {
-	GetHash(m_Git, false);
+	GetHash(m_Git, false, GIT_HASH_TYPE::GIT_HASH_SHA1);
+}
+
+TEST_P(CBasicGitWithTestSHA256RepoFixture, GetHash)
+{
+	GetHash(m_Git, false, GIT_HASH_TYPE::GIT_HASH_SHA256);
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, GetHash_OrphanBranch)
@@ -876,7 +1006,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetHash_OrphanBranch)
 	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
 	EXPECT_STRNE(L"", output);
 
-	GetHash(m_Git, true);
+	GetHash(m_Git, true, GIT_HASH_TYPE::GIT_HASH_SHA1);
 }
 
 TEST_P(CBasicGitWithEmptyRepositoryFixture, GetHash_EmptyRepo)
@@ -915,12 +1045,14 @@ TEST_P(CBasicGitWithEmptyRepositoryFixture, GetEmptyBranchesTagsRefs)
 	EXPECT_TRUE(remotes.empty());
 }
 
-static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
+static void GetBranchesTagsRefs(CGit& m_Git, config testConfig, bool reftable, GIT_HASH_TYPE hashType)
 {
+	size_t refTableOffset = reftable ? 0 : 1;
+
 	STRING_VECTOR branches;
 	int current = -2;
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, &current));
-	ASSERT_EQ(7U, branches.size());
+	ASSERT_EQ(6U + refTableOffset, branches.size());
 	EXPECT_EQ(1, current);
 	EXPECT_STREQ(L"forconflict", branches[0]);
 	EXPECT_STREQ(L"master", branches[1]);
@@ -928,12 +1060,13 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	EXPECT_STREQ(L"signed-commit", branches[3]);
 	EXPECT_STREQ(L"simple-conflict", branches[4]);
 	EXPECT_STREQ(L"subdir/branch", branches[5]);
-	EXPECT_STREQ(L"tree-ref", branches[6]);
+	if (!reftable)
+		EXPECT_STREQ(L"tree-ref", branches[6]);
 
 	branches.clear();
 	current = -2;
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, &current, CGit::BRANCH_ALL));
-	ASSERT_EQ(8U, branches.size());
+	ASSERT_EQ(7U + refTableOffset, branches.size());
 	EXPECT_EQ(1, current);
 	EXPECT_STREQ(L"forconflict", branches[0]);
 	EXPECT_STREQ(L"master", branches[1]);
@@ -941,32 +1074,35 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	EXPECT_STREQ(L"signed-commit", branches[3]);
 	EXPECT_STREQ(L"simple-conflict", branches[4]);
 	EXPECT_STREQ(L"subdir/branch", branches[5]);
-	EXPECT_STREQ(L"tree-ref", branches[6]);
-	EXPECT_STREQ(L"remotes/origin/master", branches[7]);
+	if (!reftable)
+		EXPECT_STREQ(L"tree-ref", branches[6]);
+	EXPECT_STREQ(L"remotes/origin/master", branches[6 + refTableOffset]);
 
 	branches.clear();
 	current = -2;
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, &current, CGit::BRANCH_ALL, true));
-	ASSERT_EQ(7U, branches.size());
+	ASSERT_EQ(6U + refTableOffset, branches.size());
 	EXPECT_EQ(-2, current); // not touched
 	EXPECT_STREQ(L"forconflict", branches[0]);
 	EXPECT_STREQ(L"master2", branches[1]);
 	EXPECT_STREQ(L"signed-commit", branches[2]);
 	EXPECT_STREQ(L"simple-conflict", branches[3]);
 	EXPECT_STREQ(L"subdir/branch", branches[4]);
-	EXPECT_STREQ(L"tree-ref", branches[5]);
-	EXPECT_STREQ(L"remotes/origin/master", branches[6]);
+	if (!reftable)
+		EXPECT_STREQ(L"tree-ref", branches[5]);
+	EXPECT_STREQ(L"remotes/origin/master", branches[5 + refTableOffset]);
 
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL, true));
-	ASSERT_EQ(7U, branches.size());
+	ASSERT_EQ(6U + refTableOffset, branches.size());
 	EXPECT_STREQ(L"forconflict", branches[0]);
 	EXPECT_STREQ(L"master2", branches[1]);
 	EXPECT_STREQ(L"signed-commit", branches[2]);
 	EXPECT_STREQ(L"simple-conflict", branches[3]);
 	EXPECT_STREQ(L"subdir/branch", branches[4]);
-	EXPECT_STREQ(L"tree-ref", branches[5]);
-	EXPECT_STREQ(L"remotes/origin/master", branches[6]);
+	if (!reftable)
+		EXPECT_STREQ(L"tree-ref", branches[5]);
+	EXPECT_STREQ(L"remotes/origin/master", branches[5 + refTableOffset]);
 
 	branches.clear();
 	current = -2;
@@ -984,51 +1120,52 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 
 	STRING_VECTOR refs;
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	ASSERT_EQ(13U, refs.size());
+	ASSERT_EQ(12U + refTableOffset, refs.size());
 	EXPECT_STREQ(L"refs/heads/forconflict", refs[0]);
 	EXPECT_STREQ(L"refs/heads/master", refs[1]);
 	EXPECT_STREQ(L"refs/heads/master2", refs[2]);
 	EXPECT_STREQ(L"refs/heads/signed-commit", refs[3]);
 	EXPECT_STREQ(L"refs/heads/simple-conflict", refs[4]);
 	EXPECT_STREQ(L"refs/heads/subdir/branch", refs[5]);
-	EXPECT_STREQ(L"refs/heads/tree-ref", refs[6]);
-	EXPECT_STREQ(L"refs/notes/commits", refs[7]);
-	EXPECT_STREQ(L"refs/remotes/origin/master", refs[8]);
-	EXPECT_STREQ(L"refs/stash", refs[9]);
-	EXPECT_STREQ(L"refs/tags/all-files-signed", refs[10]);
-	EXPECT_STREQ(L"refs/tags/also-signed", refs[11]);
-	EXPECT_STREQ(L"refs/tags/normal-tag", refs[12]);
+	if (!reftable)
+		EXPECT_STREQ(L"refs/heads/tree-ref", refs[6]);
+	EXPECT_STREQ(L"refs/notes/commits", refs[6 + refTableOffset]);
+	EXPECT_STREQ(L"refs/remotes/origin/master", refs[7 + refTableOffset]);
+	EXPECT_STREQ(L"refs/stash", refs[8 + refTableOffset]);
+	EXPECT_STREQ(L"refs/tags/all-files-signed", refs[9 + refTableOffset]);
+	EXPECT_STREQ(L"refs/tags/also-signed", refs[10 + refTableOffset]);
+	EXPECT_STREQ(L"refs/tags/normal-tag", refs[11 + refTableOffset]);
 
 	MAP_HASH_NAME map;
 	EXPECT_EQ(0, m_Git.GetMapHashToFriendName(map));
 	if (testConfig == GIT_CLI || testConfig == LIBGIT)
-		ASSERT_EQ(14U, map.size()); // also contains the undereferenced tags with hashes
+		ASSERT_EQ(13U + refTableOffset, map.size()); // also contains the undereferenced tags with hashes
 	else
-		ASSERT_EQ(12U, map.size());
+		ASSERT_EQ(11U + refTableOffset, map.size());
 
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6")].size());
-	EXPECT_STREQ(L"refs/heads/master", map[CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6")][0]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"4c5c93d2a0b368bc4570d5ec02ab03b9c4334d44")].size());
-	EXPECT_STREQ(L"refs/heads/signed-commit", map[CGitHash::FromHexStr(L"4c5c93d2a0b368bc4570d5ec02ab03b9c4334d44")][0]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"31ff87c86e9f6d3853e438cb151043f30f09029a")].size());
-	EXPECT_STREQ(L"refs/heads/subdir/branch", map[CGitHash::FromHexStr(L"31ff87c86e9f6d3853e438cb151043f30f09029a")][0]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"5e702e1712aa6f8cd8e0328a87be006f3a923710")].size());
-	EXPECT_STREQ(L"refs/notes/commits", map[CGitHash::FromHexStr(L"5e702e1712aa6f8cd8e0328a87be006f3a923710")][0]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"18da7c332dcad0f37f9977d9176dce0b0c66f3eb")].size());
-	EXPECT_STREQ(L"refs/stash", map[CGitHash::FromHexStr(L"18da7c332dcad0f37f9977d9176dce0b0c66f3eb")][0]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"c5b89de0335fd674e2e421ac4543098cb2f22cde")].size());
-	EXPECT_STREQ(L"refs/heads/simple-conflict", map[CGitHash::FromHexStr(L"c5b89de0335fd674e2e421ac4543098cb2f22cde")][0]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"10385764a4d42d7428bbeb245015f8f338fc1e40")].size());
-	EXPECT_STREQ(L"refs/heads/forconflict", map[CGitHash::FromHexStr(L"10385764a4d42d7428bbeb245015f8f338fc1e40")][0]);
-	ASSERT_EQ(2U, map[CGitHash::FromHexStr(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd")].size());
-	EXPECT_STREQ(L"refs/heads/master2", map[CGitHash::FromHexStr(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd")][0]);
-	EXPECT_STREQ(L"refs/tags/also-signed^{}", map[CGitHash::FromHexStr(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd")][1]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb")].size());//
-	EXPECT_STREQ(L"refs/tags/normal-tag", map[CGitHash::FromHexStr(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb")][0]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")].size());
-	EXPECT_STREQ(L"refs/remotes/origin/master", map[CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")][0]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f")].size());
-	EXPECT_STREQ(L"refs/tags/all-files-signed^{}", map[CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f")][0]);
+	ASSERT_EQ(1U, map[TestGitHash(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hashType)].size());
+	EXPECT_STREQ(L"refs/heads/master", map[TestGitHash(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hashType)][0]);
+	ASSERT_EQ(1U, map[TestGitHash(L"4c5c93d2a0b368bc4570d5ec02ab03b9c4334d44", hashType)].size());
+	EXPECT_STREQ(L"refs/heads/signed-commit", map[TestGitHash(L"4c5c93d2a0b368bc4570d5ec02ab03b9c4334d44", hashType)][0]);
+	ASSERT_EQ(1U, map[TestGitHash(L"31ff87c86e9f6d3853e438cb151043f30f09029a", hashType)].size());
+	EXPECT_STREQ(L"refs/heads/subdir/branch", map[TestGitHash(L"31ff87c86e9f6d3853e438cb151043f30f09029a", hashType)][0]);
+	ASSERT_EQ(1U, map[TestGitHash(L"5e702e1712aa6f8cd8e0328a87be006f3a923710", hashType)].size());
+	EXPECT_STREQ(L"refs/notes/commits", map[TestGitHash(L"5e702e1712aa6f8cd8e0328a87be006f3a923710", hashType)][0]);
+	ASSERT_EQ(1U, map[TestGitHash(L"18da7c332dcad0f37f9977d9176dce0b0c66f3eb", hashType)].size());
+	EXPECT_STREQ(L"refs/stash", map[TestGitHash(L"18da7c332dcad0f37f9977d9176dce0b0c66f3eb", hashType)][0]);
+	ASSERT_EQ(1U, map[TestGitHash(L"c5b89de0335fd674e2e421ac4543098cb2f22cde", hashType)].size());
+	EXPECT_STREQ(L"refs/heads/simple-conflict", map[TestGitHash(L"c5b89de0335fd674e2e421ac4543098cb2f22cde", hashType)][0]);
+	ASSERT_EQ(1U, map[TestGitHash(L"10385764a4d42d7428bbeb245015f8f338fc1e40", hashType)].size());
+	EXPECT_STREQ(L"refs/heads/forconflict", map[TestGitHash(L"10385764a4d42d7428bbeb245015f8f338fc1e40", hashType)][0]);
+	ASSERT_EQ(2U, map[TestGitHash(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType)].size());
+	EXPECT_STREQ(L"refs/heads/master2", map[TestGitHash(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType)][0]);
+	EXPECT_STREQ(L"refs/tags/also-signed^{}", map[TestGitHash(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", hashType)][1]);
+	ASSERT_EQ(1U, map[TestGitHash(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", hashType)].size());
+	EXPECT_STREQ(L"refs/tags/normal-tag", map[TestGitHash(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", hashType)][0]);
+	ASSERT_EQ(1U, map[TestGitHash(L"a9d53b535cb49640a6099860ac4999f5a0857b91", hashType)].size());
+	EXPECT_STREQ(L"refs/remotes/origin/master", map[TestGitHash(L"a9d53b535cb49640a6099860ac4999f5a0857b91", hashType)][0]);
+	ASSERT_EQ(1U, map[TestGitHash(L"313a41bc88a527289c87d7531802ab484715974f", hashType)].size());
+	EXPECT_STREQ(L"refs/tags/all-files-signed^{}", map[TestGitHash(L"313a41bc88a527289c87d7531802ab484715974f", hashType)][0]);
 
 	STRING_VECTOR remotes;
 	EXPECT_EQ(0, m_Git.GetRemoteList(remotes));
@@ -1038,89 +1175,99 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	EXPECT_EQ(-1, m_Git.DeleteRef(L"refs/tags/gibbednet"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(8U, branches.size());
+	EXPECT_EQ(7U + refTableOffset, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(3U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(13U, refs.size());
+	EXPECT_EQ(12U + refTableOffset, refs.size());
 
 	EXPECT_EQ(-1, m_Git.DeleteRef(L"refs/heads/gibbednet"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(8U, branches.size());
+	EXPECT_EQ(7U + refTableOffset, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(3U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(13U, refs.size());
+	EXPECT_EQ(12U + refTableOffset, refs.size());
 
 	EXPECT_EQ(-1, m_Git.DeleteRef(L"refs/remotes/origin/gibbednet"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(8U, branches.size());
+	EXPECT_EQ(7U + refTableOffset, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(3U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(13U, refs.size());
+	EXPECT_EQ(12U + refTableOffset, refs.size());
 
 	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/tags/normal-tag"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(8U, branches.size());
+	EXPECT_EQ(7U + refTableOffset, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(2U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(12U, refs.size());
+	EXPECT_EQ(11U + refTableOffset, refs.size());
 
 	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/tags/all-files-signed^{}"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(8U, branches.size());
+	EXPECT_EQ(7U + refTableOffset, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(1U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(11U, refs.size());
+	EXPECT_EQ(10U + refTableOffset, refs.size());
 
 	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/heads/subdir/branch"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(7U, branches.size());
+	EXPECT_EQ(6U + refTableOffset, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(1U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(10U, refs.size());
+	EXPECT_EQ(9U + refTableOffset, refs.size());
 
 	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/remotes/origin/master"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(6U, branches.size());
+	EXPECT_EQ(5U + refTableOffset, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(1U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(9U, refs.size());
+	EXPECT_EQ(8U + refTableOffset, refs.size());
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, GetBranchesTagsRefs)
 {
-	GetBranchesTagsRefs(m_Git, GetParam());
+	GetBranchesTagsRefs(m_Git, GetParam(), false, GIT_HASH_TYPE::GIT_HASH_SHA1);
 }
 
 TEST_P(CBasicGitWithTestRepoBareFixture, GetBranchesTagsRefs)
 {
-	GetBranchesTagsRefs(m_Git, GetParam());
+	GetBranchesTagsRefs(m_Git, GetParam(), false, GIT_HASH_TYPE::GIT_HASH_SHA1);
+}
+
+TEST_P(CBasicGitWithTestReftableRepoFixture, GetBranchesTagsRefs)
+{
+	GetBranchesTagsRefs(m_Git, GetParam(), true, GIT_HASH_TYPE::GIT_HASH_SHA1);
+}
+
+TEST_P(CBasicGitWithTestSHA256RepoFixture, GetBranchesTagsRefs)
+{
+	GetBranchesTagsRefs(m_Git, GetParam(), true, GIT_HASH_TYPE::GIT_HASH_SHA256);
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, GetBranchList_orphan)
@@ -1217,7 +1364,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetBranchList_detachedhead)
 
 TEST_P(CBasicGitWithEmptyBareRepositoryFixture, GetEmptyBranchesTagsRefs)
 {
-	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch());
+	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch().value());
 
 	STRING_VECTOR branches;
 	int current = -2;
@@ -1656,7 +1803,7 @@ TEST_P(CBasicGitWithTestRepoFixture, Config)
 	EXPECT_TRUE(::DeleteFile(testFile));
 }
 
-TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
+TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges) // TODO
 {
 	if (GetParam() != 0)
 		return;
@@ -4249,55 +4396,55 @@ TEST_P(CBasicGitWithTestRepoFixture, GetBisectTerms)
 	EXPECT_EQ(0, m_Git.Run(L"git.exe bisect reset", &output, CP_UTF8));
 }
 
-TEST_P(CBasicGitWithTestRepoFixture, GetRefsCommitIsOn)
+static void GetRefsCommitIsOn(CGit& m_Git, GIT_HASH_TYPE hashType)
 {
 	STRING_VECTOR list;
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6"), false, false));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hashType), false, false));
 	EXPECT_TRUE(list.empty());
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6"), true, true));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", hashType), true, true));
 	ASSERT_EQ(1U, list.size());
 	EXPECT_STREQ(L"refs/heads/master", list[0]);
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb"), true, true));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"1fc3c9688e27596d8717b54f2939dc951568f6cb", hashType), true, true));
 	ASSERT_EQ(1U, list.size());
 	EXPECT_STREQ(L"refs/heads/master", list[0]);
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb"), false, true));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"1fc3c9688e27596d8717b54f2939dc951568f6cb", hashType), false, true));
 	ASSERT_EQ(1U, list.size());
 	EXPECT_STREQ(L"refs/heads/master", list[0]);
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb"), true, true, CGit::BRANCH_REMOTE));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"1fc3c9688e27596d8717b54f2939dc951568f6cb", hashType), true, true, CGit::BRANCH_REMOTE));
 	EXPECT_TRUE(list.empty());
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb"), false, true, CGit::BRANCH_ALL));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"1fc3c9688e27596d8717b54f2939dc951568f6cb", hashType), false, true, CGit::BRANCH_ALL));
 	ASSERT_EQ(1U, list.size());
 	EXPECT_STREQ(L"refs/heads/master", list[0]);
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb"), true, false));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"1fc3c9688e27596d8717b54f2939dc951568f6cb", hashType), true, false));
 	EXPECT_TRUE(list.empty());
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb"), true, false));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", hashType), true, false));
 	ASSERT_EQ(2U, list.size());
 	EXPECT_STREQ(L"refs/tags/also-signed", list[0]);
 	EXPECT_STREQ(L"refs/tags/normal-tag", list[1]);
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"35c91b4ae2f77f4f21a7aba56d3c473c705d89e6"), true, true));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"35c91b4ae2f77f4f21a7aba56d3c473c705d89e6", hashType), true, true));
 	ASSERT_EQ(3U, list.size());
 	EXPECT_STREQ(L"refs/heads/master", list[0]);
 	EXPECT_STREQ(L"refs/heads/master2", list[1]);
 	EXPECT_STREQ(L"refs/tags/also-signed", list[2]);
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f"), false, true));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"313a41bc88a527289c87d7531802ab484715974f", hashType), false, true));
 	ASSERT_EQ(6U, list.size());
 	EXPECT_STREQ(L"refs/heads/forconflict", list[0]);
 	EXPECT_STREQ(L"refs/heads/master", list[1]);
@@ -4307,12 +4454,12 @@ TEST_P(CBasicGitWithTestRepoFixture, GetRefsCommitIsOn)
 	EXPECT_STREQ(L"refs/heads/subdir/branch", list[5]);
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f"), false, true, CGit::BRANCH_REMOTE));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"313a41bc88a527289c87d7531802ab484715974f", hashType), false, true, CGit::BRANCH_REMOTE));
 	ASSERT_EQ(1U, list.size());
 	EXPECT_STREQ(L"refs/remotes/origin/master", list[0]);
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f"), false, true, CGit::BRANCH_LOCAL));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"313a41bc88a527289c87d7531802ab484715974f", hashType), false, true, CGit::BRANCH_LOCAL));
 	ASSERT_EQ(6U, list.size());
 	EXPECT_STREQ(L"refs/heads/forconflict", list[0]);
 	EXPECT_STREQ(L"refs/heads/master", list[1]);
@@ -4322,7 +4469,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetRefsCommitIsOn)
 	EXPECT_STREQ(L"refs/heads/subdir/branch", list[5]);
 
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f"), false, true, CGit::BRANCH_ALL));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"313a41bc88a527289c87d7531802ab484715974f", hashType), false, true, CGit::BRANCH_ALL));
 	ASSERT_EQ(7U, list.size());
 	EXPECT_STREQ(L"refs/heads/forconflict", list[0]);
 	EXPECT_STREQ(L"refs/remotes/origin/master", list[6]);
@@ -4333,14 +4480,24 @@ TEST_P(CBasicGitWithTestRepoFixture, GetRefsCommitIsOn)
 	adminDir += L"refs\\remotes\\origin\\HEAD";
 	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(adminDir, L"ref: refs/remotes/origin/master"));
 	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f"), false, true, CGit::BRANCH_ALL));
+	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, TestGitHash(L"313a41bc88a527289c87d7531802ab484715974f", hashType), false, true, CGit::BRANCH_ALL));
 	ASSERT_EQ(8U, list.size());
 	EXPECT_STREQ(L"refs/heads/forconflict", list[0]);
 	EXPECT_STREQ(L"refs/remotes/origin/HEAD", list[6]);
 	EXPECT_STREQ(L"refs/remotes/origin/master", list[7]);
 }
 
-TEST_P(CBasicGitWithTestRepoFixture, GetUnifiedDiff)
+TEST_P(CBasicGitWithTestRepoFixture, GetRefsCommitIsOn)
+{
+	GetRefsCommitIsOn(m_Git, GIT_HASH_TYPE::GIT_HASH_SHA1);
+}
+
+TEST_P(CBasicGitWithTestSHA256RepoFixture, GetRefsCommitIsOn)
+{
+	GetRefsCommitIsOn(m_Git, GIT_HASH_TYPE::GIT_HASH_SHA256);
+}
+
+TEST_P(CBasicGitWithTestRepoFixture, GetUnifiedDiff) // TODO
 {
 	CString tmpfile = m_Dir.GetTempDir() + L"\\output.txt";
 	EXPECT_EQ(0, m_Git.GetUnifiedDiff(CTGitPath(L""), L"b02add66f48814a73aa2f0876d6bbc8662d6a9a8", L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", tmpfile, false, false, -1, false));
@@ -4349,16 +4506,16 @@ TEST_P(CBasicGitWithTestRepoFixture, GetUnifiedDiff)
 	EXPECT_STREQ(L" utf8-nobom.txt | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)\n\ndiff --git a/utf8-nobom.txt b/utf8-nobom.txt\nindex ffa0d50..c225b3f 100644\n--- a/utf8-nobom.txt\n+++ b/utf8-nobom.txt\n@@ -1,9 +1,9 @@\n-ä#äf34öööäß€9875oe\r\n+ä#äf34ööcöäß€9875oe\r\n fgdjkglsfdg\r\n öäöü45g\r\n fdgi&§$%&hfdsgä\r\n ä#äf34öööäß€9875oe\r\n-öäüpfgmfdg\r\n+öäcüpfgmfdg\r\n €fgfdsg\r\n 45\r\n äü\n\\ No newline at end of file\n", fileContents);
 }
 
-static void GetGitNotes(CGit& m_Git, config testConfig)
+static void GetGitNotes(CGit& m_Git, config testConfig) // TODO
 {
 	if (testConfig != LIBGIT2_ALL)
 		return;
 
 	CString notes;
-	EXPECT_EQ(0, m_Git.GetGitNotes(CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb"), notes));
+	EXPECT_EQ(0, m_Git.GetGitNotes(CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb", GIT_HASH_TYPE::GIT_HASH_SHA1), notes));
 	EXPECT_STREQ(L"A note here!\n", notes);
 
-	EXPECT_EQ(0, m_Git.GetGitNotes(CGitHash::FromHexStr(L"1ce788330fd3a306c8ad37654063ceee13a7f172"), notes));
+	EXPECT_EQ(0, m_Git.GetGitNotes(CGitHash::FromHexStr(L"1ce788330fd3a306c8ad37654063ceee13a7f172", GIT_HASH_TYPE::GIT_HASH_SHA1), notes));
 	EXPECT_STREQ(L"", notes);
 }
 
@@ -4372,35 +4529,35 @@ TEST_P(CBasicGitWithTestRepoBareFixture, GetGitNotes)
 	GetGitNotes(m_Git, GetParam());
 }
 
-TEST_P(CBasicGitWithTestRepoFixture, GuessRefForHash)
+TEST_P(CBasicGitWithTestRepoFixture, GuessRefForHash) // TODO
 {
 	CString ref;
 	// HEAD
-	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6")));
+	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", GIT_HASH_TYPE::GIT_HASH_SHA1)));
 	EXPECT_STREQ(L"master", ref);
 
 	// local branch
-	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"10385764a4d42d7428bbeb245015f8f338fc1e40")));
+	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"10385764a4d42d7428bbeb245015f8f338fc1e40", GIT_HASH_TYPE::GIT_HASH_SHA1)));
 	EXPECT_STREQ(L"forconflict", ref);
 
 	// stash
-	EXPECT_EQ(1, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"18da7c332dcad0f37f9977d9176dce0b0c66f3eb")));
+	EXPECT_EQ(1, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"18da7c332dcad0f37f9977d9176dce0b0c66f3eb", GIT_HASH_TYPE::GIT_HASH_SHA1)));
 	EXPECT_STREQ(CString(L"18da7c332dcad0f37f9977d9176dce0b0c66f3eb").Left(m_Git.GetShortHASHLength()), ref);
 
 	// tag only
-	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb")));
+	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", GIT_HASH_TYPE::GIT_HASH_SHA1)));
 	EXPECT_STREQ(L"normal-tag", ref);
 
 	// local branch & tag
-	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd")));
+	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", GIT_HASH_TYPE::GIT_HASH_SHA1)));
 	EXPECT_STREQ(L"master2", ref);
 
 	// remote branch
-	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")));
+	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91", GIT_HASH_TYPE::GIT_HASH_SHA1)));
 	EXPECT_STREQ(L"origin/master", ref);
 
 	// no ref
-	EXPECT_EQ(1, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"1ce788330fd3a306c8ad37654063ceee13a7f172")));
+	EXPECT_EQ(1, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"1ce788330fd3a306c8ad37654063ceee13a7f172", GIT_HASH_TYPE::GIT_HASH_SHA1)));
 	EXPECT_STREQ(CString(L"1ce788330fd3a306c8ad37654063ceee13a7f172").Left(m_Git.GetShortHASHLength()), ref);
 }
 
@@ -4447,7 +4604,7 @@ TEST(CGit, ParseConflictHashesFromLsFile_Empty)
 	EXPECT_NE(0, CGit::ParseConflictHashesFromLsFile(byteArray, baseHash, baseIsFile, localHash, localIsFile, remoteHash, remoteIsFile));
 }
 
-TEST(CGit, ParseConflictHashesFromLsFile_SimpleConflict)
+TEST(CGit, ParseConflictHashesFromLsFile_SimpleConflict) // TODO
 {
 	constexpr char git_ls_file_u_t_z_output[] = { "M 100644 1f9f46da1ee155aa765d6e379d9d19853358cb07 1	bla.txt\0M 100644 3aa011e7d3609ab9af90c4b10f616312d2be422f 2	bla.txt\0M 100644 56d252d69d535834b9fbfa6f6a633ecd505ea2e6 3	bla.txt" };
 	CGitByteArray byteArray;
@@ -4530,7 +4687,7 @@ TEST(CGit, ParseConflictHashesFromLsFile_SubmoduleConflict_FileSubmodule)
 	EXPECT_TRUE(remoteIsFile);
 }
 
-TEST(CGit, ParseConflictHashesFromLsFile_DeletedFileConflict)
+TEST(CGit, ParseConflictHashesFromLsFile_DeletedFileConflict) // TODO
 {
 	// file added, modified on branch A, deleted on branch B, merge branch A on B (git status says: "deleted by us")
 	constexpr char git_ls_file_u_t_z_output[] = { "M 100644 24091f0add7afc47ac7cdc80ae4d3866b2ef588c 1	Neues Textdokument.txt\0M 100644 293b6f6293106b6ebb5d54ad482d7561b0f1c9ae 3	Neues Textdokument.txt" };
@@ -4547,7 +4704,7 @@ TEST(CGit, ParseConflictHashesFromLsFile_DeletedFileConflict)
 	EXPECT_TRUE(remoteIsFile);
 }
 
-TEST(CGit, ParseConflictHashesFromLsFile_Invalid)
+TEST(CGit, ParseConflictHashesFromLsFile_Invalid) // TODO
 {
 	constexpr char git_ls_file_u_t_z_output[] = { "M 160000 533da4ea00703f4ad6d5518e1ce81d20261c40c0 2	libgit2\0M 100644 9ae3e601584cc03f8f03f93761416b6599ac7c0d 3	libgit2" };
 	for (int i = 1; i < sizeof(git_ls_file_u_t_z_output); ++i)
@@ -4562,15 +4719,15 @@ TEST(CGit, ParseConflictHashesFromLsFile_Invalid)
 	}
 }
 
-TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetSubmoduleHash)
+TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetSubmoduleHash) // TODO
 {
 	if (GetParam() == GIT_CLI)
 	{
 		CGitHash submoduleHash;
 		CString error;
-		EXPECT_EQ(0, g_Git.GetSubmoduleHash(L"something", CGitHash::FromHexStr(L"900539cd24776a94d1b642358ccfdb9d897c8254"), submoduleHash, error));
+		EXPECT_EQ(0, g_Git.GetSubmoduleHash(L"something", CGitHash::FromHexStr(L"900539cd24776a94d1b642358ccfdb9d897c8254", GIT_HASH_TYPE::GIT_HASH_SHA1), submoduleHash, error));
 		EXPECT_TRUE(submoduleHash.IsEmpty());
-		EXPECT_EQ(0, g_Git.GetSubmoduleHash(L"doesnotexist", CGitHash::FromHexStr(L"900539cd24776a94d1b642358ccfdb9d897c8254"), submoduleHash, error));
+		EXPECT_EQ(0, g_Git.GetSubmoduleHash(L"doesnotexist", CGitHash::FromHexStr(L"900539cd24776a94d1b642358ccfdb9d897c8254", GIT_HASH_TYPE::GIT_HASH_SHA1), submoduleHash, error));
 		EXPECT_TRUE(submoduleHash.IsEmpty());
 	}
 	if (GetParam() != LIBGIT2)
@@ -4579,28 +4736,28 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetSubmoduleHash)
 	{
 		CGitHash submoduleHash;
 		CString error;
-		EXPECT_EQ(0, g_Git.GetSubmoduleHash(L"something", CGitHash::FromHexStr(L"900539cd24776a94d1b642358ccfdb9d897c8254"), submoduleHash, error));
+		EXPECT_EQ(0, g_Git.GetSubmoduleHash(L"something", CGitHash::FromHexStr(L"900539cd24776a94d1b642358ccfdb9d897c8254", GIT_HASH_TYPE::GIT_HASH_SHA1), submoduleHash, error));
 		EXPECT_STREQ(L"35c91b4ae2f77f4f21a7aba56d3c473c705d89e6", submoduleHash.ToString());
 	}
 
 	{
 		CGitHash submoduleHash;
 		CString error;
-		EXPECT_EQ(0, g_Git.GetSubmoduleHash(L"something", CGitHash::FromHexStr(L"c8d17f57c7b511aff4aa2fbfae158902281cad8e"), submoduleHash, error));
+		EXPECT_EQ(0, g_Git.GetSubmoduleHash(L"something", CGitHash::FromHexStr(L"c8d17f57c7b511aff4aa2fbfae158902281cad8e", GIT_HASH_TYPE::GIT_HASH_SHA1), submoduleHash, error));
 		EXPECT_STREQ(L"8eabf9a475b4a15c0f4d2169e5947534dff38037", submoduleHash.ToString());
 	}
 
 	{
 		CGitHash submoduleHash;
 		CString error;
-		EXPECT_EQ(-1, g_Git.GetSubmoduleHash(L"some file.txt", CGitHash::FromHexStr(L"e8199180d4f1eda395cb47c6142f78b2c525bb70"), submoduleHash, error));
+		EXPECT_EQ(-1, g_Git.GetSubmoduleHash(L"some file.txt", CGitHash::FromHexStr(L"e8199180d4f1eda395cb47c6142f78b2c525bb70", GIT_HASH_TYPE::GIT_HASH_SHA1), submoduleHash, error));
 		EXPECT_STREQ(L"No submodule found at \"some file.txt\" in revision e8199180d4f1eda395cb47c6142f78b2c525bb70.", error);
 	}
 
 	{
 		CGitHash submoduleHash;
 		CString error;
-		EXPECT_EQ(-1, g_Git.GetSubmoduleHash(L"doesnotexist", CGitHash::FromHexStr(L"b9ad06b41c00bd309f9639f92c96165813c6ebe3"), submoduleHash, error));
+		EXPECT_EQ(-1, g_Git.GetSubmoduleHash(L"doesnotexist", CGitHash::FromHexStr(L"b9ad06b41c00bd309f9639f92c96165813c6ebe3", GIT_HASH_TYPE::GIT_HASH_SHA1), submoduleHash, error));
 		EXPECT_STRNE(L"", error);
 	}
 }
