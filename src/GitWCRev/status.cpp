@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2017-2025 - TortoiseGit
+// Copyright (C) 2017-2026 - TortoiseGit
 // Copyright (C) 2003-2016 - TortoiseSVN
 
 // This program is free software; you can redistribute it and/or
@@ -255,7 +255,7 @@ int GetStatus(const wchar_t* path, GitWCRev_t& GitStat)
 		return ERR_NOWC;
 
 	CAutoRepository repo;
-	if (git_repository_open(repo.GetPointer(), dotgitdir->ptr))
+	if (repo.Open(dotgitdir->ptr))
 		return ERR_NOWC;
 
 	if (git_repository_is_bare(repo))
