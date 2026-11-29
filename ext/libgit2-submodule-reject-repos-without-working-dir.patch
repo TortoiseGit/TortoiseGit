@@ -1,0 +1,86 @@
+From f1742718a3ecf209659f3806cc8dc1c076abdbe7 Mon Sep 17 00:00:00 2001
+From: Andrew Gabaraev <46446380+Artyx71@users.noreply.github.com>
+Date: Tue, 10 Nov 2026 18:59:30 +0300
+Subject: [PATCH] submodule: reject repositories without a working directory
+
+Path normalization in git_submodule_add_setup dereferences the working
+directory without checking it. Bare and ODB-only repositories have no
+working directory, and the latter do not report themselves as bare.
+
+Return GIT_EBAREREPO before looking up or creating a submodule. Cover both
+repository kinds and document the error return.
+
+Fixes #7461
+---
+ include/git2/submodule.h      |  1 +
+ src/libgit2/submodule.c       |  6 ++++++
+ tests/libgit2/submodule/add.c | 30 ++++++++++++++++++++++++++++++
+ 3 files changed, 37 insertions(+)
+
+diff --git a/include/git2/submodule.h b/include/git2/submodule.h
+index 360bf9e8ed3..77ff123ab55 100644
+--- a/include/git2/submodule.h
++++ b/include/git2/submodule.h
+@@ -301,6 +301,7 @@ GIT_EXTERN(int) git_submodule_foreach(
+  * @param use_gitlink Should workdir contain a gitlink to the repo in
+  *        .git/modules vs. repo directly in workdir.
+  * @return 0 on success, GIT_EEXISTS if submodule already exists,
++ *         GIT_EBAREREPO if the repository has no working directory,
+  *         -1 on other errors.
+  */
+ GIT_EXTERN(int) git_submodule_add_setup(
+diff --git a/src/libgit2/submodule.c b/src/libgit2/submodule.c
+index 689c842b707..26393887e11 100644
+--- a/src/libgit2/submodule.c
++++ b/src/libgit2/submodule.c
+@@ -878,6 +878,12 @@ int git_submodule_add_setup(
+ 	GIT_ASSERT_ARG(url);
+ 	GIT_ASSERT_ARG(path);
+ 
++	if (!git_repository_workdir(repo)) {
++		git_error_set(GIT_ERROR_SUBMODULE,
++			"cannot add a submodule to a repository without a working directory");
++		return GIT_EBAREREPO;
++	}
++
+ 	/* see if there is already an entry for this submodule */
+ 
+ 	if (git_submodule_lookup(NULL, repo, path) < 0)
+diff --git a/tests/libgit2/submodule/add.c b/tests/libgit2/submodule/add.c
+index 915ccf415dc..4141dd90845 100644
+--- a/tests/libgit2/submodule/add.c
++++ b/tests/libgit2/submodule/add.c
+@@ -249,3 +249,33 @@ void test_submodule_add__submodule_clone_twice_fails(void)
+ 
+ 	git_submodule_free(sm);
+ }
++
++void test_submodule_add__odb_only_repository(void)
++{
++	git_repository *repo;
++	git_odb *odb;
++	git_submodule *sm = NULL;
++
++	cl_git_pass(git_odb_new(&odb));
++	cl_git_pass(git_repository_wrap_odb(&repo, odb));
++	cl_assert(!git_repository_is_bare(repo));
++	cl_git_fail_with(GIT_EBAREREPO,
++		git_submodule_add_setup(&sm, repo, "url", "submodule", 0));
++	cl_assert_equal_i(GIT_ERROR_SUBMODULE, git_error_last()->klass);
++	cl_assert(sm == NULL);
++
++	git_repository_free(repo);
++	git_odb_free(odb);
++}
++
++void test_submodule_add__bare_repository(void)
++{
++	git_submodule *sm = NULL;
++
++	g_repo = cl_git_sandbox_init("testrepo.git");
++	cl_assert(git_repository_is_bare(g_repo));
++	cl_git_fail_with(GIT_EBAREREPO,
++		git_submodule_add_setup(&sm, g_repo, "url", "submodule", 1));
++	cl_assert_equal_i(GIT_ERROR_SUBMODULE, git_error_last()->klass);
++	cl_assert(sm == NULL);
++}

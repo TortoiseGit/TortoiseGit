@@ -490,22 +490,11 @@ int GitRevLoglist::GetRefLog(const CString& ref, std::vector<GitRevLoglist>& ref
 		return 0;
 	}
 
-	CString dotGitDir;
-	if (!GitAdminDir::GetAdminDirPath(g_Git.m_CurrentDir, dotGitDir))
-	{
-		error = L".git directory not found";
-		return -1;
-	}
-
 	error.Empty();
-	// git.exe would fail with "branch not known"
-	if (!PathFileExists(dotGitDir + ref))
-		return 0;
-
 	CString cmd, out;
 	try
 	{
-		cmd.Format(L"git.exe reflog show --pretty=\"%%H %%gD: %%gs\" --date=raw --end-of-options %s", static_cast<LPCWSTR>(CGit::QuoteParameter(ref)));
+		cmd.Format(L"git.exe reflog show --pretty=\"%%H %%gD: %%gs\" --date=raw --end-of-options %s --", static_cast<LPCWSTR>(CGit::QuoteParameter(ref)));
 	}
 	catch (illegal_git_parameter& e)
 	{

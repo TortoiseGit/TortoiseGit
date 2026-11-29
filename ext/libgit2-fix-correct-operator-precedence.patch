@@ -1,0 +1,48 @@
+From dca35e94a61b79e77e381ea59b0d9142163e87a5 Mon Sep 17 00:00:00 2001
+From: Konstantin Pankov <konstantin.pankov@fsight.ru>
+Date: Wed, 14 Oct 2026 18:48:01 +0500
+Subject: [PATCH] fix: correct operator precedence in error handling checks
+
+Parentheses were missing around assignment expressions, causing the comparison result (0/1) to be assigned to 'error' instead of the actual function return code. This affects diff_generate.c and merge.c.
+---
+ src/libgit2/diff_generate.c | 4 ++--
+ src/libgit2/merge.c         | 4 ++--
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/src/libgit2/diff_generate.c b/src/libgit2/diff_generate.c
+index 0236c5dc82d..dec0fd6ed87 100644
+--- a/src/libgit2/diff_generate.c
++++ b/src/libgit2/diff_generate.c
+@@ -1530,7 +1530,7 @@ int git_diff_tree_to_workdir(
+ 	*out = NULL;
+ 
+ 	if ((error = diff_prepare_iterator_opts(&prefix, &a_opts, 0,
+-						&b_opts, GIT_ITERATOR_DONT_AUTOEXPAND, opts) < 0) ||
++						&b_opts, GIT_ITERATOR_DONT_AUTOEXPAND, opts)) < 0 ||
+ 	    (error = git_repository_index__weakptr(&index, repo)) < 0 ||
+ 	    (error = git_iterator_for_tree(&a, old_tree, &a_opts)) < 0 ||
+ 	    (error = git_iterator_for_workdir(&b, repo, index, old_tree, &b_opts)) < 0 ||
+@@ -1602,7 +1602,7 @@ int git_diff_index_to_index(
+ 	*out = NULL;
+ 
+ 	if ((error = diff_prepare_iterator_opts(&prefix, &a_opts, GIT_ITERATOR_DONT_IGNORE_CASE,
+-						&b_opts, GIT_ITERATOR_DONT_IGNORE_CASE, opts) < 0) ||
++						&b_opts, GIT_ITERATOR_DONT_IGNORE_CASE, opts)) < 0 ||
+ 	    (error = git_iterator_for_index(&a, repo, old_index, &a_opts)) < 0 ||
+ 	    (error = git_iterator_for_index(&b, repo, new_index, &b_opts)) < 0 ||
+ 	    (error = git_diff__from_iterators(&diff, repo, a, b, opts)) < 0)
+diff --git a/src/libgit2/merge.c b/src/libgit2/merge.c
+index a13cc60796d..37a95e080c2 100644
+--- a/src/libgit2/merge.c
++++ b/src/libgit2/merge.c
+@@ -3523,8 +3523,8 @@ int git_merge(
+ 		&checkout_strategy)) < 0)
+ 		goto done;
+ 
+-	if ((error = git_repository_index(&repo_index, repo) < 0) ||
+-	    (error = git_index_read(repo_index, 0) < 0))
++	if ((error = git_repository_index(&repo_index, repo)) < 0 ||
++	    (error = git_index_read(repo_index, 0)) < 0)
+ 		goto done;
+ 
+ 	/* Write the merge setup files to the repository. */

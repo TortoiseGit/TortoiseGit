@@ -1,0 +1,45 @@
+From c3a185da0f4e75bd07a1f37d07919e54015c82d4 Mon Sep 17 00:00:00 2001
+From: Akshat Lakhera <akshatlnct2024@gmail.com>
+Date: Sat, 7 Nov 2026 02:17:35 +0530
+Subject: [PATCH] submodule: don't read before the path buffer in lookup
+
+A name made only of '/' characters strips down to an empty path, and the
+trailing slash loop then reads one byte before the buffer. Stop the loop
+once the path is empty.
+
+Signed-off-by: Akshat Lakhera <akshatlnct2024@gmail.com>
+---
+ src/libgit2/submodule.c          | 2 +-
+ tests/libgit2/submodule/lookup.c | 6 ++++++
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/src/libgit2/submodule.c b/src/libgit2/submodule.c
+index 689c842b707..8a0ffc335b6 100644
+--- a/src/libgit2/submodule.c
++++ b/src/libgit2/submodule.c
+@@ -385,7 +385,7 @@ int git_submodule__lookup_with_cache(
+ 		fbp_data data = { NULL, NULL };
+ 
+ 		git_str_puts(&path, name);
+-		while (path.ptr[path.size-1] == '/') {
++		while (path.size > 0 && path.ptr[path.size-1] == '/') {
+ 			path.ptr[--path.size] = '\0';
+ 		}
+ 		data.path = path.ptr;
+diff --git a/tests/libgit2/submodule/lookup.c b/tests/libgit2/submodule/lookup.c
+index 2c5c6081f41..f49e3cd4e4e 100644
+--- a/tests/libgit2/submodule/lookup.c
++++ b/tests/libgit2/submodule/lookup.c
+@@ -43,6 +43,12 @@ void test_submodule_lookup__simple_lookup(void)
+ 	assert_submodule_exists(g_repo, "sm_added_and_uncommited/");
+ }
+ 
++void test_submodule_lookup__name_of_only_slashes(void)
++{
++	cl_git_fail(git_submodule_lookup(NULL, g_repo, "/"));
++	cl_git_fail(git_submodule_lookup(NULL, g_repo, "//"));
++}
++
+ void test_submodule_lookup__can_be_dupped(void)
+ {
+ 	git_submodule *sm;

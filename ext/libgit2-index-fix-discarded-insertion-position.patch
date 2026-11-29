@@ -1,0 +1,112 @@
+From b3ce32d464b59fc2ad738a78e7289e65ae0c6508 Mon Sep 17 00:00:00 2001
+From: tarann26 <taranveeranand26@gmail.com>
+Date: Fri, 31 Jul 2026 13:19:34 -0400
+Subject: [PATCH] index: fix discarded insertion position in D/F conflict check
+
+index_existing_and_best() computes the correct sorted insertion
+position via index_find(), and even uses that position for the
+stage-matching loop a few lines later, but on the "entry not found"
+branch it discarded the computed position and hardcoded the
+*existing_position out-parameter to 0 instead.
+
+index_insert() passes this position straight through to
+check_file_directory_collision() and has_file_name(), which scan
+forward from it looking for a directory/file conflict. Starting the
+scan from 0 instead of the real insertion point made it bail out on
+the first unrelated entry sorted before the conflict, so
+git_index_add() silently accepted paths that collide with an
+existing file/directory and left the stale conflicting entry behind.
+
+Use the already-computed position instead of hardcoding 0. Add a
+regression test with multiple sibling entries, since the existing
+collision tests only ever had a single prior index entry, where the
+correct position happens to be 0 anyway and the bug stayed hidden.
+
+Fixes #7160
+---
+ src/libgit2/index.c             |  2 +-
+ tests/libgit2/index/collision.c | 58 +++++++++++++++++++++++++++++++++
+ 2 files changed, 59 insertions(+), 1 deletion(-)
+
+diff --git a/src/libgit2/index.c b/src/libgit2/index.c
+index e0ad788972c..7324365484e 100644
+--- a/src/libgit2/index.c
++++ b/src/libgit2/index.c
+@@ -1313,7 +1313,7 @@ static void index_existing_and_best(
+ 	}
+ 
+ 	*existing = NULL;
+-	*existing_position = 0;
++	*existing_position = pos;
+ 	*best = NULL;
+ 
+ 	if (GIT_INDEX_ENTRY_STAGE(entry) == 0) {
+diff --git a/tests/libgit2/index/collision.c b/tests/libgit2/index/collision.c
+index 18d2664f042..7b2e6a44039 100644
+--- a/tests/libgit2/index/collision.c
++++ b/tests/libgit2/index/collision.c
+@@ -96,6 +96,64 @@ void test_index_collision__add_blob_with_conflicting_dir(void)
+ 	git_tree_free(tree);
+ }
+ 
++/*
++ * The two tests above only ever have a single pre-existing entry in the
++ * index at the time of the collision, so the correct sorted insertion
++ * position for the new path happens to be position zero anyway.  That
++ * masks issue #7160: index_existing_and_best() discarded the insertion
++ * position it had just computed and reported position zero whenever the
++ * new path did not already exist in the index, so the directory/file
++ * collision scan started from the wrong spot and walked off the first
++ * unrelated entry instead of ever reaching the real conflict.  Seed the
++ * index with sibling entries that sort before the conflicting path so the
++ * true insertion position is non-zero, which is what actually exercises
++ * the bug.
++ */
++void test_index_collision__add_blob_with_conflicting_dir_not_at_start(void)
++{
++	git_index_entry entry;
++	git_tree_entry *tentry;
++	git_oid tree_id;
++	git_tree *tree;
++
++	memset(&entry, 0, sizeof(entry));
++	entry.ctime.seconds = 12346789;
++	entry.mtime.seconds = 12346789;
++	entry.mode  = 0100644;
++	entry.file_size = 0;
++	git_oid_cpy(&entry.id, &g_empty_id);
++
++	entry.path = "another blob";
++	cl_git_pass(git_index_add(g_index, &entry));
++
++	entry.path = "blobtree/conflict";
++	cl_git_pass(git_index_add(g_index, &entry));
++
++	entry.path = "some blob";
++	cl_git_pass(git_index_add(g_index, &entry));
++
++	/* Check blobtree/conflict exists here */
++	cl_git_pass(git_index_write_tree(&tree_id, g_index));
++	cl_git_pass(git_tree_lookup(&tree, g_repo, &tree_id));
++	cl_git_pass(git_tree_entry_bypath(&tentry, tree, "blobtree/conflict"));
++	git_tree_entry_free(tentry);
++	git_tree_free(tree);
++
++	/* create a blob/tree collision; "blobtree"'s correct sorted position
++	 * is between "another blob" and "blobtree/conflict", not position 0
++	 */
++	entry.path = "blobtree";
++	cl_git_pass(git_index_add(g_index, &entry));
++
++	/* blobtree should now be a blob, blobtree/conflict should be gone */
++	cl_git_pass(git_index_write_tree(&tree_id, g_index));
++	cl_git_pass(git_tree_lookup(&tree, g_repo, &tree_id));
++	cl_git_pass(git_tree_entry_bypath(&tentry, tree, "blobtree"));
++	cl_git_fail(git_tree_entry_bypath(&tentry, tree, "blobtree/conflict"));
++	git_tree_entry_free(tentry);
++	git_tree_free(tree);
++}
++
+ void test_index_collision__add_with_highstage_1(void)
+ {
+ 	git_index_entry entry;

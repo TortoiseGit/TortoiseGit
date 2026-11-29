@@ -1196,12 +1196,8 @@ TEST_P(CBasicGitWithTestRepoFixture, GetBranchList_detachedhead)
 	EXPECT_STREQ(L"subdir/branch", branches[5]);
 	EXPECT_STREQ(L"tree-ref", branches[6]);
 
-	// cygwin and msys git fail here
-	if (CGit::ms_bCygwinGit || CGit::ms_bMsys2Git)
-		return;
-
 	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -b (HEAD a9d53b535cb49640a6099860ac4999f5a0857b91", &output, CP_UTF8));
+	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -b " + CGit::QuoteParameter(L"(HEAD") + L" a9d53b535cb49640a6099860ac4999f5a0857b91", &output, CP_UTF8));
 	EXPECT_STRNE(L"", output);
 
 	branches.clear();
@@ -4226,9 +4222,6 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges_RefreshGitIndex)
 
 TEST_P(CBasicGitWithTestRepoFixture, GetBisectTerms)
 {
-	if (m_Git.ms_bCygwinGit)
-		return;
-
 	CString good, bad;
 	CString output;
 

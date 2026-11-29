@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2015-2020, 2025 - TortoiseGit
+// Copyright (C) 2015-2020, 2025-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -229,7 +229,7 @@ static void SafeFetchFullInfo(CGit* cGit)
 	EXPECT_STREQ(L"0", list[0].m_StatDel);
 	EXPECT_EQ(0, list[0].m_ParentNo);
 	EXPECT_EQ(CTGitPath::LOGACTIONS_REPLACED, list[0].m_Action);
-	EXPECT_FALSE(list[1].IsDirectory());
+	EXPECT_FALSE(list[0].IsDirectory());
 	EXPECT_STREQ(L"newfiles2 - Cöpy.txt", list[1].GetGitPathString());
 	EXPECT_STREQ(L"", list[1].GetGitOldPathString());
 	EXPECT_STREQ(L"1", list[1].m_StatAdd);
@@ -532,7 +532,7 @@ TEST(GitRevLoglist, GetAction)
 	EXPECT_EQ(0U, rev.GetAction(nullptr));
 }
 
-static void GetReflog()
+static void GetReflog(const config testConfig)
 {
 	CString err;
 	std::vector<GitRevLoglist> revloglist;
@@ -545,9 +545,10 @@ static void GetReflog()
 	EXPECT_STREQ(L"", err);
 
 	revloglist.clear();
-	EXPECT_EQ(0, GitRevLoglist::GetRefLog(L"refs/heads/does-not-exist", revloglist, err));
+	EXPECT_EQ(testConfig == GIT_CLI ? -1 : 0, GitRevLoglist::GetRefLog(L"refs/heads/does-not-exist", revloglist, err));
 	EXPECT_EQ(0U, revloglist.size());
-	EXPECT_STREQ(L"", err);
+	if (testConfig != GIT_CLI)
+		EXPECT_STREQ(L"", err);
 
 	err.Empty();
 	EXPECT_EQ(0, GitRevLoglist::GetRefLog(L"refs/heads/master", revloglist, err));
@@ -605,10 +606,10 @@ static void GetReflog()
 
 TEST_P(GitRevLoglist2CBasicGitWithTestRepoFixture, GetReflog)
 {
-	GetReflog();
+	GetReflog(GetParam());
 }
 
 TEST_P(GitRevLoglist2CBasicGitWithTestRepoBareFixture, GetReflog)
 {
-	GetReflog();
+	GetReflog(GetParam());
 }
