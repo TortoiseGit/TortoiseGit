@@ -29,8 +29,8 @@ class GitRevRefBrowserCBasicGitWithTestRepoBareFixture : public CBasicGitWithTes
 {
 };
 
-INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoFixture, testing::Values(GIT_CLI, LIBGIT2));
-INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoBareFixture, testing::Values(GIT_CLI, LIBGIT2));
+INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoFixture, testing::Values(GIT_CLI, LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoBareFixture, testing::Values(GIT_CLI, LIBGIT2), GitBackendName);
 
 static void GetGitRevRefMap()
 {
@@ -101,14 +101,14 @@ static void GetGitRevRefMap()
 	EXPECT_EQ(7U, refMap.size());
 	EXPECT_TRUE(refMap.find(L"refs/heads/master") != refMap.end());
 	for (auto it = refMap.cbegin(); it != refMap.cend(); ++it)
-		EXPECT_TRUE(CStringUtils::StartsWith(it->first, L"refs/heads/"));
+		EXPECT_TRUE(CStringUtils::StartsWith(it->first, L"refs/heads/")) << "it->first=\"" << it->first << "\" failed";
 
 	refMap.clear();
 	EXPECT_EQ(0, GitRevRefBrowser::GetGitRevRefMap(refMap, 1, err));
 	EXPECT_STREQ(L"", err);
 	EXPECT_EQ(6U, refMap.size());
 	for (const auto& branch : { L"refs/heads/master", L"refs/heads/master2", L"refs/remotes/origin/master", L"refs/tags/all-files-signed", L"refs/tags/also-signed", L"refs/tags/normal-tag" })
-		EXPECT_TRUE(refMap.find(branch) != refMap.end());
+		EXPECT_TRUE(refMap.find(branch) != refMap.end()) << "branch=\"" << branch << "\" failed";
 
 	refMap.clear();
 	EXPECT_EQ(0, GitRevRefBrowser::GetGitRevRefMap(refMap, 2, err));
@@ -116,7 +116,7 @@ static void GetGitRevRefMap()
 	EXPECT_EQ(6U, refMap.size());
 	EXPECT_TRUE(refMap.find(L"refs/heads/master") == refMap.end());
 	for (const auto& branch : { L"refs/heads/forconflict", L"refs/heads/signed-commit", L"refs/heads/simple-conflict", L"refs/heads/subdir/branch", L"refs/notes/commits", L"refs/stash" })
-		EXPECT_TRUE(refMap.find(branch) != refMap.end());
+		EXPECT_TRUE(refMap.find(branch) != refMap.end()) << "branch=\"" << branch << "\" failed";
 }
 
 TEST_P(GitRevRefBrowserCBasicGitWithTestRepoFixture, GetGitRevRefMap)
