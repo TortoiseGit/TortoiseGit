@@ -28,7 +28,7 @@ public:
 	CTortoiseGitBlameDataRepositoryFixture() : CBasicGitWithTestRepoFixture(L"blame") {};
 };
 
-INSTANTIATE_TEST_SUITE_P(CTortoiseGitBlameData, CTortoiseGitBlameDataRepositoryFixture, testing::Values(LIBGIT));
+INSTANTIATE_TEST_SUITE_P(CTortoiseGitBlameData, CTortoiseGitBlameDataRepositoryFixture, testing::Values(LIBGIT), GitBackendName);
 
 namespace
 {

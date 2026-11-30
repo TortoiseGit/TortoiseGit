@@ -29,8 +29,8 @@ class GitRevRefBrowserCBasicGitWithTestRepoBareFixture : public CBasicGitWithTes
 {
 };
 
-INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoFixture, testing::Values(GIT_CLI, LIBGIT2));
-INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoBareFixture, testing::Values(GIT_CLI, LIBGIT2));
+INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoFixture, testing::Values(GIT_CLI, LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(GitRevRefBrowser, GitRevRefBrowserCBasicGitWithTestRepoBareFixture, testing::Values(GIT_CLI, LIBGIT2), GitBackendName);
 
 static void GetGitRevRefMap()
 {

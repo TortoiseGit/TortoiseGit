@@ -43,10 +43,10 @@ public:
 	CGitAdminDirWithReftableTestRepoBareFixture() : CBasicGitWithTestRepoBareFixture(L"git-repo1.reftable") {};
 };
 
-INSTANTIATE_TEST_SUITE_P(CGitAdminDir, CGitAdminDirWithTestRepoFixture, testing::Values(LIBGIT2));
-INSTANTIATE_TEST_SUITE_P(CGitAdminDir, CGitAdminDirWithReftableTestRepoFixture, testing::Values(LIBGIT2));
-INSTANTIATE_TEST_SUITE_P(CGitAdminDir, CGitAdminDirWithTestRepoBareFixture, testing::Values(LIBGIT2));
-INSTANTIATE_TEST_SUITE_P(CGitAdminDir, CGitAdminDirWithReftableTestRepoBareFixture, testing::Values(LIBGIT2));
+INSTANTIATE_TEST_SUITE_P(CGitAdminDir, CGitAdminDirWithTestRepoFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(CGitAdminDir, CGitAdminDirWithReftableTestRepoFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(CGitAdminDir, CGitAdminDirWithTestRepoBareFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(CGitAdminDir, CGitAdminDirWithReftableTestRepoBareFixture, testing::Values(LIBGIT2), GitBackendName);
 
 TEST(CGitAdminDir, IsBareRepo)
 {

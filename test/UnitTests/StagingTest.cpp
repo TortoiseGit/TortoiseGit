@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2020-2021 - TortoiseGit
+// Copyright (C) 2020-2021, 2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -437,7 +437,7 @@ public:
 	CBasicGitWithPartialStagingRepositoryFixture() : CBasicGitWithTestRepoFixture(L"git-partial-staging-repo") {};
 };
 
-INSTANTIATE_TEST_SUITE_P(PartialStaging, CBasicGitWithPartialStagingRepositoryFixture, testing::Values(GIT_CLI));
+INSTANTIATE_TEST_SUITE_P(PartialStaging, CBasicGitWithPartialStagingRepositoryFixture, testing::Values(GIT_CLI), GitBackendName);
 
 
 TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineAdded)
