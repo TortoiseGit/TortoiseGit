@@ -21,6 +21,7 @@
 #include "Git.h"
 #include "StringUtils.h"
 #include "RepositoryFixtures.h"
+#include "gtest_helper.h"
 
 // For performance reason, turn LIBGIT off by default,
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithEmptyRepositoryFixture, testing::Values(GIT_CLI, /*LIBGIT,*/ LIBGIT2, LIBGIT2_ALL), GitBackendName);
@@ -33,7 +34,7 @@ TEST(CGit, RunSet)
 {
 	CString output;
 	CGit cgit;
-	ASSERT_EQ(0, cgit.Run(L"cmd /c set", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK(cgit, L"cmd /c set", &output);
 	ASSERT_FALSE(output.IsEmpty());
 	ASSERT_TRUE(output.Find(L"windir")); // should be there on any MS OS ;)
 }
@@ -42,7 +43,7 @@ TEST(CGit, RunGit)
 {
 	CString output;
 	CGit cgit;
-	ASSERT_EQ(0, cgit.Run(L"git --version", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK(cgit, L"git.exe --version", &output);
 	ASSERT_FALSE(output.IsEmpty());
 }
 
@@ -62,7 +63,7 @@ TEST(CGit, RunGit_BashPipe)
 	SCOPE_EXIT{ ::DeleteFile(pipefile); };
 	CString output;
 	CGit cgit;
-	ASSERT_EQ(0, cgit.Run(L"bash.exe " + pipefile, &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK(cgit, L"bash.exe " + pipefile, &output);
 	ASSERT_STREQ(L"testing piping...", output);
 }
 
@@ -78,16 +79,20 @@ TEST(CGit, RunGit_Error)
 
 	output.Empty();
 	EXPECT_EQ(128, cgit.Run(L"git.exe add file.txt", &output, CP_UTF8));
-	EXPECT_TRUE(CStringUtils::StartsWithI(output, L"fatal: not a git repository (or any"));
+	EXPECT_TRUE(CStringUtils::StartsWithI(output, L"fatal: not a git repository (or any")) << output;
+
+	output.Empty();
+	CString error;
+	EXPECT_EQ(128, cgit.Run(L"git.exe add file.txt", &output, &error, CP_UTF8));
+	EXPECT_STREQ(L"", output);
+	EXPECT_TRUE(CStringUtils::StartsWithI(error, L"fatal: not a git repository (or any")) << error;
 }
 
 TEST_P(CBasicGitWithTestRepoBareFixture, RunGit_AbsolutePath)
 {
 	CAutoTempDir tempdir;
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe archive -o " + CGit::QuoteParameter(tempdir.GetTempDir() + L"\\export.zip") + L" HEAD", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe archive -o " + CGit::QuoteParameter(tempdir.GetTempDir() + L"\\export.zip") + L" HEAD");
 
 	EXPECT_TRUE(PathFileExists(tempdir.GetTempDir() + L"\\export.zip"));
 }
@@ -353,9 +358,7 @@ TEST(CGit, GetRepository)
 	cgit.m_CurrentDir = tempdir.GetTempDir() + L"\\aöäüb";
 	ASSERT_TRUE(CreateDirectory(cgit.m_CurrentDir, nullptr));
 
-	CString output;
-	EXPECT_EQ(0, cgit.Run(L"git.exe init", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(cgit, L"git.exe init -q");
 
 	CAutoRepository repo2 = cgit.GetGitRepository(); // this tests GetGitRepository as well as m_Git.GetGitPathStringA
 	EXPECT_TRUE(repo2.IsValid());
@@ -363,9 +366,7 @@ TEST(CGit, GetRepository)
 	cgit.m_CurrentDir = tempdir.GetTempDir() + L"\\aöäüb.git";
 	ASSERT_TRUE(CreateDirectory(cgit.m_CurrentDir, nullptr));
 
-	output.Empty();
-	EXPECT_EQ(0, cgit.Run(L"git.exe init --bare", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(cgit, L"git.exe init -q --bare");
 
 	CAutoRepository repo3 = cgit.GetGitRepository(); // this tests GetGitRepository as well as m_Git.GetGitPathStringA
 	EXPECT_TRUE(repo3.IsValid());
@@ -375,7 +376,6 @@ TEST_P(CBasicGitWithEmptyRepositoryFixture, IsInitRepos_GetInitAddList)
 {
 	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch());
 
-	CString output;
 	CString testFile = m_Dir.GetTempDir() + L"\\test.txt";
 
 	CTGitPathList addedFiles;
@@ -387,15 +387,12 @@ TEST_P(CBasicGitWithEmptyRepositoryFixture, IsInitRepos_GetInitAddList)
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is testing file."));
 	EXPECT_EQ(0, m_Git.GetInitAddList(addedFiles));
 	EXPECT_TRUE(addedFiles.IsEmpty());
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add test.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add test.txt");
 	EXPECT_EQ(0, m_Git.GetInitAddList(addedFiles));
 	ASSERT_EQ(1, addedFiles.GetCount());
 	EXPECT_STREQ(L"test.txt", addedFiles[0].GetGitPathString());
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe commit -m \"Add test.txt\"", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe commit -m \"Add test.txt\"");
 
 	EXPECT_FALSE(m_Git.IsInitRepos());
 
@@ -406,42 +403,28 @@ TEST_P(CBasicGitWithTestRepoFixture, IsInitRepos)
 {
 	EXPECT_FALSE(m_Git.IsInitRepos());
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --orphan orphanic");
 
 	EXPECT_TRUE(m_Git.IsInitRepos());
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, HasWorkingTreeConflicts)
 {
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 
 	EXPECT_EQ(FALSE, m_Git.HasWorkingTreeConflicts());
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe merge forconflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe merge forconflict");
 	EXPECT_EQ(FALSE, m_Git.HasWorkingTreeConflicts());
 
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge simple-conflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge simple-conflict");
 	EXPECT_EQ(TRUE, m_Git.HasWorkingTreeConflicts());
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout forconflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q forconflict");
 
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge simple-conflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge simple-conflict");
 	EXPECT_EQ(TRUE, m_Git.HasWorkingTreeConflicts());
 }
 
@@ -450,25 +433,22 @@ TEST_P(CBasicGitWithTestRepoFixture, GetCurrentBranch)
 	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch());
 	EXPECT_STREQ(L"master", m_Git.GetCurrentBranch(true));
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout simple-conflict", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q simple-conflict");
 	EXPECT_STREQ(L"simple-conflict", m_Git.GetCurrentBranch());
 	EXPECT_STREQ(L"simple-conflict", m_Git.GetCurrentBranch(true));
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout subdir/branch", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q subdir/branch");
 	EXPECT_STREQ(L"subdir/branch", m_Git.GetCurrentBranch());
 	EXPECT_STREQ(L"subdir/branch", m_Git.GetCurrentBranch(true));
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout 560deea87853158b22d0c0fd73f60a458d47838a", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q 560deea87853158b22d0c0fd73f60a458d47838a");
 	EXPECT_STREQ(L"(no branch)", m_Git.GetCurrentBranch());
 	EXPECT_STREQ(L"560deea87853158b22d0c0fd73f60a458d47838a", m_Git.GetCurrentBranch(true));
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -b mäin 560deea87853158b22d0c0fd73f60a458d47838a", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -b mäin 560deea87853158b22d0c0fd73f60a458d47838a");
 	EXPECT_STREQ(L"mäin", m_Git.GetCurrentBranch());
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --orphan orphanic");
 
 	EXPECT_STREQ(L"orphanic", m_Git.GetCurrentBranch());
 	EXPECT_STREQ(L"orphanic", m_Git.GetCurrentBranch(true));
@@ -527,12 +507,9 @@ static void BranchTagExists_IsBranchTagNameUnique(CGit& m_Git)
 	EXPECT_TRUE(m_Git.IsBranchTagNameUnique(L"also-signed"));
 	EXPECT_TRUE(m_Git.IsBranchTagNameUnique(L"origin/master"));
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe tag master HEAD~2", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe tag master HEAD~2");
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe branch normal-tag HEAD~2", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe branch normal-tag HEAD~2");
 
 	EXPECT_FALSE(m_Git.IsBranchTagNameUnique(L"master"));
 	EXPECT_FALSE(m_Git.IsBranchTagNameUnique(L"normal-tag"));
@@ -557,18 +534,14 @@ static void GetFullRefName(CGit& m_Git)
 	EXPECT_STREQ(L"refs/tags/normal-tag", m_Git.GetFullRefName(L"normal-tag"));
 	EXPECT_STREQ(L"refs/tags/also-signed", m_Git.GetFullRefName(L"also-signed"));
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe tag master HEAD~2", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe tag master HEAD~2");
 	EXPECT_STREQ(L"", m_Git.GetFullRefName(L"master"));
 	EXPECT_STREQ(L"refs/remotes/origin/master", m_Git.GetFullRefName(L"origin/master"));
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe branch normal-tag HEAD~2", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe branch normal-tag HEAD~2");
 	EXPECT_STREQ(L"", m_Git.GetFullRefName(L"normal-tag"));
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe branch origin/master HEAD~2", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe branch origin/master HEAD~2");
 	EXPECT_STREQ(L"", m_Git.GetFullRefName(L"origin/master"));
 }
 
@@ -576,9 +549,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetFullRefName)
 {
 	GetFullRefName(m_Git);
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --orphan orphanic");
 	EXPECT_STREQ(L"", m_Git.GetFullRefName(L"orphanic"));
 }
 
@@ -715,9 +686,7 @@ TEST_P(CBasicGitWithTestRepoFixture, IsUnbornBranch)
 {
 	IsUnbornBranch(m_Git);
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --orphan orphanic");
 	EXPECT_TRUE(m_Git.IsUnbornBranch(L""));
 	EXPECT_TRUE(m_Git.IsUnbornBranch(L"HEAD"));
 	EXPECT_TRUE(m_Git.IsUnbornBranch(L"orphanic"));
@@ -872,9 +841,7 @@ TEST_P(CBasicGitWithTestRepoBareFixture, GetHash)
 
 TEST_P(CBasicGitWithTestRepoFixture, GetHash_OrphanBranch)
 {
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --orphan orphanic");
 
 	GetHash(m_Git, true);
 }
@@ -1125,9 +1092,7 @@ TEST_P(CBasicGitWithTestRepoBareFixture, GetBranchesTagsRefs)
 
 TEST_P(CBasicGitWithTestRepoFixture, GetBranchList_orphan)
 {
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --orphan orphanic");
 
 	STRING_VECTOR branches;
 	int current = -2;
@@ -1145,9 +1110,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetBranchList_orphan)
 
 TEST_P(CBasicGitWithTestRepoFixture, GetBranchList_utf8)
 {
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -b branch_\u570B\u7ACB1d\u043A", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -b branch_\u570B\u7ACB1d\u043A");
 
 	STRING_VECTOR branches;
 	int current = -2;
@@ -1166,9 +1129,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetBranchList_utf8)
 
 TEST_P(CBasicGitWithTestRepoFixture, GetBranchList_detachedhead)
 {
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout a9d53b535cb49640a6099860ac4999f5a0857b91", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q a9d53b535cb49640a6099860ac4999f5a0857b91");
 
 	STRING_VECTOR branches;
 	int current = -2;
@@ -1196,9 +1157,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetBranchList_detachedhead)
 	EXPECT_STREQ(L"subdir/branch", branches[5]);
 	EXPECT_STREQ(L"tree-ref", branches[6]);
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -b " + CGit::QuoteParameter(L"(HEAD") + L" a9d53b535cb49640a6099860ac4999f5a0857b91", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe checkout -q -b " + CGit::QuoteParameter(L"(HEAD") + L" a9d53b535cb49640a6099860ac4999f5a0857b91");
 
 	branches.clear();
 	current = -2;
@@ -1252,14 +1211,11 @@ TEST_P(CBasicGitWithEmptyRepositoryFixture, CheckCleanWorkTree)
 	if (GetParam() == LIBGIT2_ALL && CGit::ms_bCygwinGit)
 		return;
 
-	CString output;
 	CString testFile = m_Dir.GetTempDir() + L"\\test.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is testing file."));
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add test.txt", &output, CP_UTF8));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe commit -m \"Add test.txt\"", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add test.txt");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe commit -m \"Add test.txt\"");
 	// repo with 1 versioned file
-	EXPECT_STRNE(L"", output);
 	EXPECT_TRUE(m_Git.CheckCleanWorkTree());
 	EXPECT_TRUE(m_Git.CheckCleanWorkTree(true));
 
@@ -1268,21 +1224,18 @@ TEST_P(CBasicGitWithEmptyRepositoryFixture, CheckCleanWorkTree)
 	EXPECT_FALSE(m_Git.CheckCleanWorkTree());
 	EXPECT_FALSE(m_Git.CheckCleanWorkTree(true));
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add test.txt", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add test.txt");
 	// repo with 1 modified versioned and staged file
-	EXPECT_STREQ(L"", output);
 	EXPECT_FALSE(m_Git.CheckCleanWorkTree());
 	EXPECT_TRUE(m_Git.CheckCleanWorkTree(true));
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe commit -m \"Modified test.txt\"", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe commit -m \"Modified test.txt\"");
 	testFile = m_Dir.GetTempDir() + L"\\test2.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is ANOTHER testing file."));
 	EXPECT_TRUE(m_Git.CheckCleanWorkTree());
 	EXPECT_TRUE(m_Git.CheckCleanWorkTree(true));
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --orphan orphanic", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --orphan orphanic");
 	EXPECT_FALSE(m_Git.CheckCleanWorkTree());
 	EXPECT_FALSE(m_Git.CheckCleanWorkTree(true));
 }
@@ -1483,18 +1436,14 @@ TEST_P(CBasicGitWithTestRepoFixture, GetOneFile)
 	CString encryptedFileTwo = m_Git.m_CurrentDir + L"\\2.enc";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(encryptedFileTwo, L"This should also be encrypted...\nAnd also decrypted on the fly\n"));
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add 1.enc", &output, CP_UTF8));
-	if (!g_Git.ms_bCygwinGit) // on AppVeyor with the VS2017 image we get a warning: "WARNING: can't open config file: /usr/local/ssl/openssl.cnf"
-		EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add 1.enc");
 
 	CAutoIndex index;
 	ASSERT_EQ(0, git_repository_index(index.GetPointer(), repo));
 	EXPECT_EQ(0, git_index_add_bypath(index, "2.enc"));
 	EXPECT_EQ(0, git_index_write(index));
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe commit -m \"Message\"", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe commit -m \"Message\"");
 
 	CString fileContents;
 	CString tmpFile = GetTempFile();
@@ -1664,9 +1613,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	// adding ansi2.txt (as a copy of ansi.txt) produces a warning
 	m_Git.SetConfigValue(L"core.autocrlf", L"false");
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 
 	CTGitPathList filter(CTGitPath(L"copy"));
 
@@ -1878,9 +1825,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyUnstaged, list[1].m_stagingStatus);
 
 	// two modified files, one in root and one in sub-directory
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 	testFile = m_Git.m_CurrentDir + L"\\utf8-bom.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"*.enc filter=openssl\n"));
 	testFile = m_Git.m_CurrentDir + L"\\copy\\utf8-nobom.txt";
@@ -1972,14 +1917,10 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyUnstaged, list[1].m_stagingStatus);
 
 	// Staged modified file
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 	testFile = m_Git.m_CurrentDir + L"\\utf8-nobom.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"*.enc filter=openssl\n"));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add utf8-nobom.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add utf8-nobom.txt");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	EXPECT_EQ(CTGitPath::LOGACTIONS_MODIFIED, list.GetAction());
@@ -2074,14 +2015,10 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// Staged modified file in subfolder
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 	testFile = m_Git.m_CurrentDir + L"\\copy\\utf8-nobom.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"*.enc filter=openssl\n"));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add copy/utf8-nobom.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add copy/utf8-nobom.txt");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	EXPECT_EQ(CTGitPath::LOGACTIONS_MODIFIED, list.GetAction());
@@ -2153,14 +2090,10 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// Modified file modified after staging
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 	testFile = m_Git.m_CurrentDir + L"\\copy\\utf8-nobom.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"*.enc filter=openssl\n"));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add copy/utf8-nobom.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add copy/utf8-nobom.txt");
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"now with different content after staging"));
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
@@ -2255,9 +2188,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::PartiallyStaged, list[1].m_stagingStatus);
 
 	// Missing file
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 	EXPECT_TRUE(::DeleteFile(m_Dir.GetTempDir()+L"\\copy\\ansi.txt"));
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
@@ -2324,12 +2255,8 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyUnstaged, list[1].m_stagingStatus);
 
 	// deleted file, also deleted in index
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe rm copy/ansi.txt", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rm copy/ansi.txt");
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
@@ -2395,12 +2322,8 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// file deleted in index, but still on disk
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe rm --cached copy/ansi.txt", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rm --cached copy/ansi.txt");
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
@@ -2481,12 +2404,8 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// file deleted in index, but still on disk, but modified
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe rm --cached copy/ansi.txt", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rm --cached copy/ansi.txt");
 	testFile = m_Git.m_CurrentDir + L"\\copy\\ansi.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"*.enc filter=openssl\n"));
 	list.Clear();
@@ -2569,12 +2488,8 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// renamed file in same folder (root)
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe mv ansi.txt änsi2.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe mv ansi.txt änsi2.txt");
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
@@ -2662,12 +2577,8 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// renamed file in same folder (subfolder)
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe mv copy/ansi.txt copy/ansi2.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe mv copy/ansi.txt copy/ansi2.txt");
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
@@ -2773,12 +2684,8 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// renamed file in same folder (root) and modified file (without staging)
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe mv ansi.txt änsi2.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe mv ansi.txt änsi2.txt");
 	testFile = m_Git.m_CurrentDir + L"\\änsi2.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"lkjglkäöfdg\nfgdjsäkglsfdg\nöäöü45g\nfdgi & §$ % &hfdsgä\nä#äf34öööäß€9875oe\nöäSOMETHINGELSEmfdg\n€fgfdsg\n45\näü\n"));
 	list.Clear();
@@ -2873,17 +2780,11 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::PartiallyStaged, list[1].m_stagingStatus);
 
 	// renamed file in same folder (root) and modified file (staged all changes)
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe mv ansi.txt änsi2.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe mv ansi.txt änsi2.txt");
 	testFile = m_Git.m_CurrentDir + L"\\änsi2.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"lkjglkäöfdg\nfgdjsäkglsfdg\nöäöü45g\nfdgi & §$ % &hfdsgä\nä#äf34öööäß€9875oe\nöäSOMETHINGELSEmfdg\n€fgfdsg\n45\näü\n"));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add änsi2.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add änsi2.txt");
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(2, list.GetCount());
@@ -3000,14 +2901,10 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[2].m_stagingStatus);
 
 	// added and staged new file
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 	testFile = m_Git.m_CurrentDir + L"\\copy\\test-file.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"*.enc filter=openssl\n"));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add copy/test-file.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add copy/test-file.txt");
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
@@ -3088,14 +2985,10 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// added and staged new file, then modified without staging
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 	testFile = m_Git.m_CurrentDir + L"\\copy\\test-file.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"*.enc filter=openssl\n"));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add copy/test-file.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add copy/test-file.txt");
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"something else\n"));
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
@@ -3177,14 +3070,10 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::PartiallyStaged, list[1].m_stagingStatus);
 
 	// file copied and staged
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 	testFile = m_Git.m_CurrentDir + L"\\ansi.txt";
 	EXPECT_TRUE(CopyFile(m_Git.m_CurrentDir + L"\\ansi.txt", m_Git.m_CurrentDir + L"\\ansi2.txt", TRUE));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add ansi2.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add ansi2.txt");
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
@@ -3264,12 +3153,8 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// file renamed + moved to sub-folder
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe mv ansi.txt copy/ansi2.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe mv ansi.txt copy/ansi2.txt");
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
@@ -3371,15 +3256,9 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// conflicting files
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe merge forconflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge simple-conflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe merge forconflict");
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge simple-conflict");
 	list.Clear();
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
@@ -3514,25 +3393,13 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges_DeleteModifyConflict_
 	if (GetParam() != 0)
 		return;
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout forconflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe rm ansi.txt", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe commit -m \"Prepare conflict case\"", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout simple-conflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge forconflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q forconflict");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rm ansi.txt");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe commit -m \"Prepare conflict case\"");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q simple-conflict");
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge forconflict");
 
 	CTGitPathList filter(CTGitPath(L"copy"));
 
@@ -3678,22 +3545,12 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges_DeleteModifyConflict_
 	if (GetParam() != 0)
 		return;
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout forconflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe rm ansi.txt", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe commit -m \"Prepare conflict case\"", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge simple-conflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q forconflict");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rm ansi.txt");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe commit -m \"Prepare conflict case\"");
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge simple-conflict");
 
 	CTGitPathList filter(CTGitPath(L"copy"));
 
@@ -3755,9 +3612,7 @@ TEST_P(CBasicGitWithEmptyRepositoryFixture, GetWorkingTreeChanges)
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is testing file."));
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	EXPECT_TRUE(list.IsEmpty());
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add test.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add test.txt");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	// EXPECT_EQ(CTGitPath::LOGACTIONS_ADDED, list.GetAction()); // we do not care here for the list action, as its only used in GitLogListBase and there we re-calculate it in AsyncDiffThread
@@ -3812,8 +3667,7 @@ TEST_P(CBasicGitWithEmptyRepositoryFixture, GetWorkingTreeChanges)
 	EXPECT_TRUE(::CreateDirectory(m_Dir.GetTempDir() + L"\\copy", nullptr));
 	testFile = m_Dir.GetTempDir() + L"\\copy\\test2.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is another testing file."));
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add copy/test2.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add copy/test2.txt");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, &filter));
 	ASSERT_EQ(2, list.GetCount());
 	// EXPECT_EQ(CTGitPath::LOGACTIONS_ADDED, list.GetAction()); // we do not care here for the list action, as its only used in GitLogListBase and there we re-calculate it in AsyncDiffThread
@@ -3849,7 +3703,6 @@ TEST_P(CBasicGitWithEmptyRepositoryFixture, GetWorkingTreeChanges)
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyStaged, list[1].m_stagingStatus);
 
 	// file modified after staging
-	output.Empty();
 	list.Clear();
 	testFile = m_Dir.GetTempDir() + L"\\copy\\test2.txt";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"different content now"));
@@ -3912,18 +3765,14 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetWorkingTreeChanges_Submodules
 	CString repoDir = resourcesDir + L"\\git-repo1";
 	CopyRecursively(repoDir, submoduleDir + L"\\.git");
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 
 	// test for clean repo which contains an unrelated git submodule
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	EXPECT_TRUE(list.IsEmpty());
 
 	// test for added, uncommitted submodule
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add submodule", &output, CP_UTF8));
-	//EXPECT_STREQ(L"", output); // Git 2.14 starts to print a warning here
+	EXPECT_GIT_RUN_OK_NO_OUTPUTCHECK(m_Git, L"git.exe add submodule");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	// EXPECT_EQ(CTGitPath::LOGACTIONS_ADDED, list.GetAction()); // we do not care here for the list action, as its only used in GitLogListBase and there we re-calculate it in AsyncDiffThread
@@ -3948,24 +3797,20 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetWorkingTreeChanges_Submodules
 	submoduleDir = m_Dir.GetTempDir() + L"\\something";
 
 	// test for unchanged submodule
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard branch1", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard branch1");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(0, list.GetCount());
 
 	// test for unchanged submodule with checkout out files
-	output.Empty();
 	ASSERT_TRUE(CreateDirectory(submoduleDir + L"\\.git", nullptr));
 	CopyRecursively(repoDir, submoduleDir + L"\\.git");
-	EXPECT_EQ(0, DoSubmodule(L"git.exe reset --hard 49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", m_Git, submoduleDir, output));
-	EXPECT_STRNE(L"", output);
+	CString output;
+	EXPECT_EQ(0, DoSubmodule(L"git.exe reset --hard 49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", m_Git, submoduleDir, output)) << output;
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(0, list.GetCount());
 
 	// test for changed submodule
-	EXPECT_EQ(0, DoSubmodule(L"git.exe reset --hard HEAD~1", m_Git, submoduleDir, output));
-	EXPECT_STRNE(L"", output);
+	EXPECT_EQ(0, DoSubmodule(L"git.exe reset --hard HEAD~1", m_Git, submoduleDir, output)) << output;
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	EXPECT_STREQ(L"something", list[0].GetGitPathString());
@@ -3984,12 +3829,8 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetWorkingTreeChanges_Submodules
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyUnstaged, list[0].m_stagingStatus);
 
 	// test for modify-delete conflict (deleted remote)
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --force branch1", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge deleted", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --force branch1");
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge deleted");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	EXPECT_STREQ(L"something", list[0].GetGitPathString());
@@ -4008,13 +3849,9 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetWorkingTreeChanges_Submodules
 	EXPECT_EQ(CTGitPath::StagingStatus::TotallyUnstaged, list[0].m_stagingStatus);
 
 	// test for modify-delete conflict (deleted locally)
-	output.Empty();
 	CAutoTempDir::DeleteDirectoryRecursive(submoduleDir);
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --force deleted", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge branch1", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --force deleted");
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge branch1");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	EXPECT_STREQ(L"something", list[0].GetGitPathString());
@@ -4047,14 +3884,10 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetWorkingTreeChanges_Submodules
 	}
 
 	// test for merge conflict submodule/file (local submodule, remote file)
-	output.Empty();
 	CAutoTempDir::DeleteDirectoryRecursive(submoduleDir);
 	DeleteFile(submoduleDir);
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --force branch1", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge file", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --force branch1");
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge file");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	if (m_Git.ms_LastMsysGitVersion < ConvertVersionToInt(2, 34, 0))
 		ASSERT_EQ(1, list.GetCount());
@@ -4087,14 +3920,10 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetWorkingTreeChanges_Submodules
 	}
 
 	// test for merge conflict submodule/file (remote submodule, local file)
-	output.Empty();
 	CAutoTempDir::DeleteDirectoryRecursive(submoduleDir);
 	DeleteFile(submoduleDir);
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --force file", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge branch1", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --force file");
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge branch1");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	if (m_Git.ms_LastMsysGitVersion < ConvertVersionToInt(2, 34, 0))
 		ASSERT_EQ(1, list.GetCount());
@@ -4119,12 +3948,8 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetWorkingTreeChanges_Submodules
 	// test for simple merge conflict
 	DeleteFile(submoduleDir);
 	CAutoTempDir::DeleteDirectoryRecursive(submoduleDir); // delete .git folder so that we get a simple merge conflict!
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --force branch1", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge branch2", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --force branch1");
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge branch2");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	EXPECT_STREQ(L"something", list[0].GetGitPathString());
@@ -4136,16 +3961,10 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetWorkingTreeChanges_Submodules
 	// test for submodule to file
 	DeleteFile(submoduleDir);
 	CAutoTempDir::DeleteDirectoryRecursive(submoduleDir);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --force branch1", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe rm -rf something", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --force branch1");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rm -rf something");
 	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(submoduleDir, L"something"));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add something", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add something");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	EXPECT_STREQ(L"something", list[0].GetGitPathString());
@@ -4157,20 +3976,14 @@ TEST_P(CBasicGitWithSubmoduleRepositoryFixture, GetWorkingTreeChanges_Submodules
 	// test for file to submodule
 	DeleteFile(submoduleDir);
 	CAutoTempDir::DeleteDirectoryRecursive(submoduleDir);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --force file", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe rm something", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --force file");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rm something");
 	ASSERT_TRUE(CreateDirectory(submoduleDir, nullptr));
 	ASSERT_TRUE(CreateDirectory(submoduleDir + L"\\.git", nullptr));
 	CopyRecursively(repoDir, submoduleDir + L"\\.git");
-	EXPECT_EQ(0, DoSubmodule(L"git.exe reset --hard 49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", m_Git, submoduleDir, output));
+	EXPECT_EQ(0, DoSubmodule(L"git.exe reset --hard 49ecdfff36bfe2b9b499b33e5034f427e2fa54dd", m_Git, submoduleDir, output)) << output;
 	EXPECT_STRNE(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add something", &output, CP_UTF8));
-	//EXPECT_STREQ(L"", output); // Git 2.14 starts to print a warning here
+	EXPECT_GIT_RUN_OK_NO_OUTPUTCHECK(m_Git, L"git.exe add something");
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
 	ASSERT_EQ(1, list.GetCount());
 	EXPECT_STREQ(L"something", list[0].GetGitPathString());
@@ -4188,9 +4001,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges_RefreshGitIndex)
 	// adding ansi2.txt (as a copy of ansi.txt) produces a warning
 	m_Git.SetConfigValue(L"core.autocrlf", L"false");
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 
 	CTGitPathList list;
 	EXPECT_EQ(0, m_Git.GetWorkingTreeChanges(list, false, nullptr));
@@ -4223,9 +4034,8 @@ TEST_P(CBasicGitWithTestRepoFixture, GetWorkingTreeChanges_RefreshGitIndex)
 TEST_P(CBasicGitWithTestRepoFixture, GetBisectTerms)
 {
 	CString good, bad;
-	CString output;
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe bisect start", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe bisect start");
 	m_Git.GetBisectTerms(&good, &bad);
 	EXPECT_STREQ(L"good", good);
 	EXPECT_STREQ(L"bad", bad);
@@ -4236,17 +4046,17 @@ TEST_P(CBasicGitWithTestRepoFixture, GetBisectTerms)
 	EXPECT_STREQ(L"good", good);
 	EXPECT_STREQ(L"bad", bad);
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe bisect reset", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_NO_OUTPUTCHECK(m_Git, L"git.exe bisect reset");
 
 	if (m_Git.GetGitVersion(nullptr, nullptr) < 0x02070000)
 		return;
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe bisect start --term-good=original --term-bad=changed", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe bisect start --term-good=original --term-bad=changed");
 	m_Git.GetBisectTerms(&good, &bad);
 	EXPECT_STREQ(L"original", good);
 	EXPECT_STREQ(L"changed", bad);
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe bisect reset", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_NO_OUTPUTCHECK(m_Git, L"git.exe bisect reset");
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, GetRefsCommitIsOn)
@@ -4410,17 +4220,13 @@ TEST_P(CBasicGitWithTestRepoFixture, IsResultingCommitBecomeEmpty)
 	EXPECT_EQ(FALSE, m_Git.IsResultingCommitBecomeEmpty());
 	EXPECT_EQ(FALSE, m_Git.IsResultingCommitBecomeEmpty(true));
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard master", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard master");
 
 	// now we have no staged stuff
 	EXPECT_EQ(TRUE, m_Git.IsResultingCommitBecomeEmpty());
 	EXPECT_EQ(FALSE, m_Git.IsResultingCommitBecomeEmpty(true));
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe commit --allow-empty -m \"Add test.txt\"", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe commit --allow-empty -m \"Add test.txt\"");
 
 	// empty commit and no staged files
 	EXPECT_EQ(TRUE, m_Git.IsResultingCommitBecomeEmpty());
@@ -4431,9 +4237,7 @@ TEST_P(CBasicGitWithTestRepoFixture, IsResultingCommitBecomeEmpty)
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is testing file."));
 	EXPECT_EQ(TRUE, m_Git.IsResultingCommitBecomeEmpty());
 	EXPECT_EQ(TRUE, m_Git.IsResultingCommitBecomeEmpty(true));
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add test.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add test.txt");
 
 	EXPECT_EQ(FALSE, m_Git.IsResultingCommitBecomeEmpty());
 	EXPECT_EQ(FALSE, m_Git.IsResultingCommitBecomeEmpty(true));

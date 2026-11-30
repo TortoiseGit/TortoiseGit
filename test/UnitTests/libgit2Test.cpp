@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2015-2017, 2019 - TortoiseGit
+// Copyright (C) 2015-2017, 2019, 2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -21,6 +21,7 @@
 #include "StringUtils.h"
 #include "git2/sys/repository.h"
 #include "Git.h"
+#include "gtest_helper.h"
 
 TEST(libgit2, Config)
 {
@@ -102,12 +103,8 @@ TEST(libgit2, ConfigSnaphotRepoHashFile)
 	git_repository_set_config(repo, config);
 
 	g_Git.m_CurrentDir = tmpDir.GetTempDir();
-	CString output;
-	EXPECT_EQ(0, g_Git.Run(L"git.exe add test.txt", &output, CP_UTF8));
-	EXPECT_STREQ(L"", output);
-	output.Empty();
-	EXPECT_EQ(0, g_Git.Run(L"git.exe commit -m \"Add test.txt\"", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe add test.txt");
+	EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe commit -m \"Add test.txt\"");
 
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(tmpDir.GetTempDir() + L"\\test.txt", L"something else"));
 

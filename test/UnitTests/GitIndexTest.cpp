@@ -58,9 +58,7 @@ protected:
 		m_Git.m_CurrentDir = m_MainWorkTreePath;
 		EXPECT_NE(0, SetCurrentDirectory(m_MainWorkTreePath));
 
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -f master", &output, nullptr, CP_UTF8));
-		EXPECT_STRNE(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
 
 		if (CGit::ms_bCygwinGit || CGit::ms_bMsys2Git)
 			return;
@@ -70,19 +68,13 @@ protected:
 		SetUpTestRepo(m_SubmoduleSource);
 
 		//====Sub-Module Inside of The Main Work Tree (Root Level)====
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe -c protocol.file.allow=always submodule add \"" + m_SubmoduleSource + L"\" sub1", &output, nullptr, CP_UTF8));
-		EXPECT_STREQ(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c protocol.file.allow=always submodule -q add \"" + m_SubmoduleSource + L"\" sub1");
 
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe commit -a -m\"Add submodule for testing\"", &output, nullptr, CP_UTF8));
-		EXPECT_STRNE(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe commit -a -m\"Add submodule for testing\"");
 
 		// ====Linked Work Tree setup (Absolute Path)====
 		// Linked worktree using git worktree with an absolute path
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe worktree add -b TestBranch \"" + m_LinkedWorkTreePath + L"\"", &output, nullptr, CP_UTF8));
-		EXPECT_STRNE(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe worktree add -q -b TestBranch \"" + m_LinkedWorkTreePath + L"\"");
 	}
 
 	CString m_MainWorkTreePath = m_Dir.GetTempDir() + L"\\MainWorkTree";
@@ -139,9 +131,7 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadIndex)
 		ReadAndCheckIndex(indexList, m_Dir.GetTempDir());
 
 		EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is testing file."));
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe add 1.txt", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add 1.txt");
 	}
 
 	{
@@ -153,18 +143,15 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadIndex)
 		EXPECT_EQ(5, indexList[0].m_Flags);
 		EXPECT_EQ(0, indexList[0].m_FlagsExtended);
 		EXPECT_STREQ(L"e4aac1275dfc440ec521a76e9458476fe07038bb", indexList[0].m_IndexHash.ToString());
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe rm -f 1.txt", &output, CP_UTF8));
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rm -f 1.txt");
 	}
 
 	{
 		CGitIndexList indexList;
 		ReadAndCheckIndex(indexList, m_Dir.GetTempDir());
 
-		CString output;
 		EXPECT_TRUE(CStringUtils::WriteStringToTextFile(testFile, L"this is testing file."));
-		EXPECT_EQ(0, m_Git.Run(L"git.exe add -N 1.txt", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add -N 1.txt");
 	}
 
 	{
@@ -198,8 +185,7 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	EXPECT_EQ(0, indexList.GetFileStatus(m_Dir.GetTempDir(), L"ansi.txt", status, time, filesize, false));
 	EXPECT_EQ(git_wc_status_modified, status.status);
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe reset --hard", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard");
 
 	EXPECT_EQ(0, CGit::GetFileModifyTime(CombinePath(m_Dir.GetTempDir(), L"ansi.txt"), &time, nullptr, &filesize));
 	status = { git_wc_status_none, false, false };
@@ -217,13 +203,13 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	EXPECT_FALSE(status.skipWorktree);
 
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"just-added.txt"), L"this is testing file."));
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add -- just-added.txt", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add -- just-added.txt");
 
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"noted-as-added.txt"), L"this is testing file."));
-	EXPECT_EQ(0, m_Git.Run(L"git.exe add -N -- noted-as-added.txt", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe add -N -- noted-as-added.txt");
 
 	CGitIndexList indexList2;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe update-index --skip-worktree -- ansi.txt", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe update-index --skip-worktree -- ansi.txt");
 	EXPECT_EQ(0, indexList2.ReadIndex(m_Dir.GetTempDir()));
 	EXPECT_FALSE(indexList2.m_bHasConflicts);
 	status = { git_wc_status_none, false, false };
@@ -244,7 +230,7 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	EXPECT_FALSE(status.assumeValid);
 	EXPECT_FALSE(status.skipWorktree);
 
-	EXPECT_EQ(0, m_Git.Run(L"git.exe update-index --no-skip-worktree ansi.txt", &output, CP_UTF8));
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe update-index --no-skip-worktree ansi.txt");
 
 	Sleep(1000);
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(CombinePath(m_Dir.GetTempDir(), L"just-added.txt"), L"this IS testing file."));
@@ -253,13 +239,9 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, GetFileStatus)
 	EXPECT_EQ(0, indexList2.GetFileStatus(m_Dir.GetTempDir(), L"just-added.txt", status, time, filesize, false));
 	EXPECT_EQ(git_wc_status_modified, status.status);
 
-	output.Empty();
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout --force forconflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --force forconflict");
 
-	output.Empty();
-	EXPECT_EQ(1, m_Git.Run(L"git.exe merge simple-conflict", &output, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge simple-conflict");
 
 	CGitIndexList indexList3;
 	EXPECT_EQ(0, indexList3.ReadIndex(m_Dir.GetTempDir()));
