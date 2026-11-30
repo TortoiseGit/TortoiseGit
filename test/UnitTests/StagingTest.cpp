@@ -38,7 +38,7 @@ inline std::unique_ptr<char[]> ReadResourcePatchToBuffer(LPCTSTR resourceFile)
 inline void TestLineType(const CDiffLinesForStaging& lines, const std::vector<int>& lineNums, DiffLineTypes type)
 {
 	for (auto lineNum : lineNums)
-		EXPECT_EQ(lines.GetLineVec()[lineNum].type, type);
+		EXPECT_EQ(lines.GetLineVec()[lineNum].type, type) << "lineNum=" << lineNum << " failed";
 }
 
 // Convenience function
@@ -169,6 +169,7 @@ TEST(CDiffLinesForStaging, LineTypesNoNewlineOtherLineModified)
 
 inline void TestHunkStagingNullptr(const char* buf, int numLines, int firstLineSelected, int lastLineSelected)
 {
+	SCOPED_TRACE("firstLineSelected=" + std::to_string(firstLineSelected) + ", lastLineSelected=" + std::to_string(lastLineSelected));
 	CDiffLinesForStaging lines(buf, numLines, firstLineSelected, lastLineSelected);
 	StagingOperations op(&lines);
 	EXPECT_STREQ(op.CreatePatchBufferToStageOrUnstageSelectedHunks().c_str(), "");
@@ -176,6 +177,7 @@ inline void TestHunkStagingNullptr(const char* buf, int numLines, int firstLineS
 
 inline void TestHunkStagingException(const char* buf, int numLines, int firstLineSelected, int lastLineSelected)
 {
+	SCOPED_TRACE("firstLineSelected=" + std::to_string(firstLineSelected) + ", lastLineSelected=" + std::to_string(lastLineSelected));
 	CDiffLinesForStaging lines(buf, numLines, firstLineSelected, lastLineSelected);
 	StagingOperations op(&lines);
 	EXPECT_ANY_THROW(op.CreatePatchBufferToStageOrUnstageSelectedHunks());
@@ -183,6 +185,7 @@ inline void TestHunkStagingException(const char* buf, int numLines, int firstLin
 
 inline void TestLineStagingNullptr(const char* buf, int numLines, int firstLineSelected, int lastLineSelected)
 {
+	SCOPED_TRACE("firstLineSelected=" + std::to_string(firstLineSelected) + ", lastLineSelected=" + std::to_string(lastLineSelected));
 	CDiffLinesForStaging lines(buf, numLines, firstLineSelected, lastLineSelected);
 	StagingOperations op(&lines);
 	EXPECT_STREQ(op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines).c_str(), "");
@@ -190,6 +193,7 @@ inline void TestLineStagingNullptr(const char* buf, int numLines, int firstLineS
 
 inline void TestLineUnstagingNullptr(const char* buf, int numLines, int firstLineSelected, int lastLineSelected)
 {
+	SCOPED_TRACE("firstLineSelected=" + std::to_string(firstLineSelected) + ", lastLineSelected=" + std::to_string(lastLineSelected));
 	CDiffLinesForStaging lines(buf, numLines, firstLineSelected, lastLineSelected);
 	StagingOperations op(&lines);
 	EXPECT_STREQ(op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::UnstageLines).c_str(), "");
@@ -197,6 +201,7 @@ inline void TestLineUnstagingNullptr(const char* buf, int numLines, int firstLin
 
 inline void TestLineStagingException(const char* buf, int numLines, int firstLineSelected, int lastLineSelected)
 {
+	SCOPED_TRACE("firstLineSelected=" + std::to_string(firstLineSelected) + ", lastLineSelected=" + std::to_string(lastLineSelected));
 	CDiffLinesForStaging lines(buf, numLines, firstLineSelected, lastLineSelected);
 	StagingOperations op(&lines);
 	EXPECT_ANY_THROW(op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines));
@@ -218,6 +223,7 @@ inline void ExpectLineIncludedAsIs(const CDiffLinesForStaging& base, const CDiff
 {
 	for (auto match : linemap)
 	{
+		SCOPED_TRACE("match.first=" + std::to_string(match.first) + ", match.second=" + std::to_string(match.second));
 		EXPECT_EQ(base.GetLineVec()[match.first].sLine.compare(temp.GetLineVec()[match.second].sLine), 0); // lines are identical?
 		EXPECT_EQ(base.GetLineVec()[match.first].type, temp.GetLineVec()[match.second].type); // for good measure
 	}
@@ -236,6 +242,7 @@ inline void ExpectNewLineTurnedIntoContext(const CDiffLinesForStaging& base, con
 {
 	for (auto match : linemap)
 	{
+		SCOPED_TRACE("match.first=" + std::to_string(match.first) + ", match.second=" + std::to_string(match.second));
 		EXPECT_EQ(base.GetLineVec()[match.first].sLine.length(), temp.GetLineVec()[match.second].sLine.length());
 		EXPECT_TRUE(base.GetLineVec()[match.first].sLine.length() >= 2);
 		// lines are identical ignoring the first character?
@@ -253,6 +260,7 @@ inline void ExpectOldLineTurnedIntoContext(const CDiffLinesForStaging& base, con
 {
 	for (auto match : linemap)
 	{
+		SCOPED_TRACE("match.first=" + std::to_string(match.first) + ", match.second=" + std::to_string(match.second));
 		EXPECT_EQ(base.GetLineVec()[match.first].sLine.length(), temp.GetLineVec()[match.second].sLine.length());
 		EXPECT_TRUE(base.GetLineVec()[match.first].sLine.length() >= 2);
 		// lines are identical ignoring the first character?
@@ -449,6 +457,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineAdded)
 	{
 		for (int j = i; j <= 8; ++j)
 		{
+			SCOPED_TRACE("i=" + std::to_string(i) + ", j=" + std::to_string(j));
 			CDiffLinesForStaging base(buf.get(), numLines, i, j);
 			StagingOperations op(&base);
 			auto tempbuf = op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines);
@@ -471,6 +480,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineAdded)
 	// This will stage a "3" and newline being concatenated onto the old "3" without newline  (3 no newline -> 33 newline)
 	for (auto& pair : std::initializer_list<std::pair<int, int>>{ {8,9}, {8,10}, {9,9}, {9,10} }) // + line alone or with \ No newline and/or last (empty) line
 	{
+		SCOPED_TRACE("pair.first=" + std::to_string(pair.first) + ", pair.second=" + std::to_string(pair.second));
 		CDiffLinesForStaging base(buf.get(), numLines, pair.first, pair.second);
 		StagingOperations op(&base);
 		auto tempbuf = op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines);
@@ -490,6 +500,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineAdded)
 	// This will stage a newline and unstage it back
 	for (auto& pair : std::initializer_list<std::pair<int, int>>{ {6,9}, {6,10}, {7,9}, {7,10} }) // both - and + lines, with or without one neighboring context line
 	{
+		SCOPED_TRACE("pair.first=" + std::to_string(pair.first) + ", pair.second=" + std::to_string(pair.second));
 		CDiffLinesForStaging base(buf.get(), numLines, pair.first, pair.second);
 		StagingOperations op(&base);
 		auto tempbuf = op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines);
@@ -520,6 +531,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineLastLineModified)
 	{
 		for (int j = i; j <= 8; j++)
 		{
+			SCOPED_TRACE("i=" + std::to_string(i) + ", j=" + std::to_string(j));
 			CDiffLinesForStaging base(buf.get(), numLines, i, j);
 			StagingOperations op(&base);
 			auto tempbuf = op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines);
@@ -543,6 +555,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineLastLineModified)
 	// This will stage a "34" without newline being concatenated onto the old "3" without newline  (3 no newline -> 334 no newline)
 	for (auto& pair : std::initializer_list<std::pair<int, int>>{ {8,10}, {8,11}, {9,10}, {9,11} }) // + line with its \ No newline and with/without other \ No newline and last (empty) line
 	{
+		SCOPED_TRACE("pair.first=" + std::to_string(pair.first) + ", pair.second=" + std::to_string(pair.second));
 		CDiffLinesForStaging base(buf.get(), numLines, pair.first, pair.second);
 		StagingOperations op(&base);
 		auto tempbuf = op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines);
@@ -562,6 +575,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineLastLineModified)
 	// This will stage a "34" with newline being concatenated onto the old "3" without newline  (3 no newline -> 334 newline)
 	for (auto& pair : std::initializer_list<std::pair<int, int>>{ {8,9}, {9,9} }) // + line without its \ No newline and with/without other \ No newline
 	{
+		SCOPED_TRACE("pair.first=" + std::to_string(pair.first) + ", pair.second=" + std::to_string(pair.second));
 		CDiffLinesForStaging base(buf.get(), numLines, pair.first, pair.second);
 		StagingOperations op(&base);
 		auto tempbuf = op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines);
@@ -582,6 +596,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineLastLineModified)
 	// This will stage a modification in the last line and unstage it back
 	for (auto& pair : std::initializer_list<std::pair<int, int>>{ {6,10}, {6,11}, {7,10}, {7,11} }) // both - and + lines, with or without one neighboring context line
 	{
+		SCOPED_TRACE("pair.first=" + std::to_string(pair.first) + ", pair.second=" + std::to_string(pair.second));
 		CDiffLinesForStaging base(buf.get(), numLines, pair.first, pair.second);
 		StagingOperations op(&base);
 		auto tempbuf = op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines);
@@ -650,6 +665,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineOtherLineModified)
 
 		for (int i = 7; i <= 10; i++)
 		{
+			SCOPED_TRACE("i=" + std::to_string(i));
 			CDiffLinesForStaging base(buf.get(), numLines, 7, i);
 			StagingOperations op(&base);
 			auto tempbuf = op.CreatePatchBufferToStageOrUnstageSelectedLines(StagingType::StageLines);

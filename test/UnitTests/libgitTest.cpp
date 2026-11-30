@@ -98,6 +98,7 @@ TEST(libgit, Mailmap)
 		name.Format("Sven%s Strickroth", entry);
 		email1 = nullptr;
 		author1 = nullptr;
+		SCOPED_TRACE("maillookup=\"" + maillookup + "\"");
 		EXPECT_EQ(0, git_lookup_mailmap(mailmap, &email1, &author1, maillookup, nullptr, [](void*) { return "Sven S."; }));
 		EXPECT_STREQ(mail, email1);
 		EXPECT_STREQ(name, author1);

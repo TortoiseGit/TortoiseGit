@@ -60,7 +60,7 @@ namespace
 	{
 		ASSERT_EQ(expectedLines.size(), data.GetNumberOfLines());
 		for (size_t i = 0; i < expectedLines.size(); ++i)
-			EXPECT_STREQ(expectedLines[i], data.GetUtf8Line(i));
+			EXPECT_STREQ(expectedLines[i], data.GetUtf8Line(i)) << "i=" << i << " failed";
 	}
 }
 
