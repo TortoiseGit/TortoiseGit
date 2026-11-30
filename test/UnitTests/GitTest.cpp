@@ -1542,6 +1542,7 @@ TEST_P(CBasicGitWithTestRepoFixture, Config)
 	CString values[] = { L"", L" ", L"\n", L"\n\n", L"ending-with-space ", L" starting with-space", L"test1", L"some\\backslashes\\in\\it", L"with \" doublequote", L"with backslash before \\\" doublequote", L"with'quote", L"multi\nline", L"no-multi\\nline", L"new line at end\n", L"with ümlaut", L"*", L"`pwd`" };
 	for (int i = 0; i < _countof(values); ++i)
 	{
+		SCOPED_TRACE("i=" + std::to_string(i));
 		CString key;
 		key.Format(L"re-read.test%d", i);
 		EXPECT_EQ(0, m_Git.SetConfigValue(key, values[i]));
@@ -1557,6 +1558,7 @@ TEST_P(CBasicGitWithTestRepoFixture, Config)
 	m_Git.SetConfigValue(L"booltest.true7", L"on");
 	for (int i = 1; i <= 7; ++i)
 	{
+		SCOPED_TRACE("i=" + std::to_string(i));
 		CString key;
 		key.Format(L"booltest.true%d", i);
 		EXPECT_EQ(true, m_Git.GetConfigValueBool(key));
@@ -4356,6 +4358,7 @@ TEST(CGit, ParseConflictHashesFromLsFile_Invalid)
 	constexpr char git_ls_file_u_t_z_output[] = { "M 160000 533da4ea00703f4ad6d5518e1ce81d20261c40c0 2	libgit2\0M 100644 9ae3e601584cc03f8f03f93761416b6599ac7c0d 3	libgit2" };
 	for (int i = 1; i < sizeof(git_ls_file_u_t_z_output); ++i)
 	{
+		SCOPED_TRACE("i=" + std::to_string(i));
 		if (i == 60)
 			continue;
 		CGitByteArray byteArray;

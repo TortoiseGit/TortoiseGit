@@ -55,6 +55,7 @@ TEST(CCmdLineParser, SingleSimpleArgValue)
 	CString args[] = { L"/action", L"-action" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_FALSE(parser.HasVal(L"action"));
@@ -69,6 +70,7 @@ TEST(CCmdLineParser, PrefixSingleSimpleArgValue)
 	CString args[] = { L"Something /action", L"Something -action" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_FALSE(parser.HasVal(L"action"));
@@ -83,6 +85,7 @@ TEST(CCmdLineParser, QuotedArgs)
 	CString args[] = { L"\"/action\"", L"\"-action\"", L"/\"action\"", L"/\"action\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_FALSE(parser.HasKey(L""));
 		EXPECT_FALSE(parser.HasVal(L""));
@@ -98,6 +101,7 @@ TEST(CCmdLineParser, SingleSimpleArgStringValue)
 	CString args[] = { L"/action:log", L"/action log", L"-action:log", L"-action log" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_FALSE(parser.HasKey(L"log"));
 		EXPECT_FALSE(parser.HasVal(L"log"));
@@ -112,6 +116,7 @@ TEST(CCmdLineParser, SingleArgStringSpaceValue)
 	CString args[] = { L"/action:log 2", L"/action log 2", L"-action:log 2", L"-action log 2" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -128,6 +133,7 @@ TEST(CCmdLineParser, SingleArgStringSpaceValueQuoted)
 	CString args[] = { L"/action:\"log 2\"", L"/action \"log 2\"", L"-action:\"log 2\"", L"-action \"log 2\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -140,6 +146,7 @@ TEST(CCmdLineParser, SingleArgStringValueQuoted)
 	CString args[] = { L"/action:\"log\"", L"/action \"log\"", L"-action:\"log\"", L"-action \"log\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -152,6 +159,7 @@ TEST(CCmdLineParser, SingleArgStringValueQuotedWithQuotes)
 	CString args[] = { L"/action:\"lo\"\"g\"", L"/action \"lo\"\"g\"", L"-action:\"lo\"\"g\"", L"-action \"lo\"\"g\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -164,6 +172,7 @@ TEST(CCmdLineParser, SingleArgStringValueQuotedWithQuotesAtEnd)
 	CString args[] = { L"/action:\"lo\"\"\"", L"/action \"lo\"\"\"", L"-action:\"lo\"\"\"", L"-action \"lo\"\"\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -176,6 +185,7 @@ TEST(CCmdLineParser, SingleArgStartingDoubleQuote)
 	CString args[] = { L"/action:\"\"log", L"/action \"\"log", L"-action:\"\"log", L"-action \"\"log" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_FALSE(parser.HasVal(L"action"));
@@ -187,6 +197,7 @@ TEST(CCmdLineParser, SingleArgStringValueQuote)
 	CString args[] = { L"/action:l\"og", L"/action l\"og", L"-action:l\"og", L"-action l\"og" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -199,6 +210,7 @@ TEST(CCmdLineParser, SingleArgStringValueQuotes1)
 	CString args[] = { L"/action:l\"\"og", L"/action l\"\"og", L"-action:l\"\"og", L"-action l\"\"og" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -211,6 +223,7 @@ TEST(CCmdLineParser, SingleArgStringValueQuotes2)
 	CString args[] = { L"/action:l\"og\"", L"/action l\"og\"", L"-action:l\"og\"", L"-action l\"og\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -223,6 +236,7 @@ TEST(CCmdLineParser, SingleArgStringValueQuoteAtEnd)
 	CString args[] = { L"/action:log\"", L"/action log\"", L"-action:log\"", L"-action log\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -235,6 +249,7 @@ TEST(CCmdLineParser, SingleArgStringValueMultiQuote)
 	CString args[] = { L"/action:l\"o\"g", L"/action l\"o\"g", L"-action:l\"o\"g", L"-action l\"o\"g" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -247,6 +262,7 @@ TEST(CCmdLineParser, SingleArgStringValueQuotedWithQuote)
 	CString args[] = { L"/action:\"l\"o\"g\"", L"/action \"l\"o\"g\"", L"-action:\"l\"o\"g\"", L"-action \"l\"o\"g\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -259,6 +275,7 @@ TEST(CCmdLineParser, SingleArgStringValueQuotedWithTwoQuotes)
 	CString args[] = { L"/action:\"l\"\"o\"\"g\"", L"/action \"l\"\"o\"\"g\"", L"-action:\"l\"\"o\"\"g\"", L"-action \"l\"\"o\"\"g\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -271,6 +288,7 @@ TEST(CCmdLineParser, SingleArgStringEmptyValue)
 	CString args[] = { L"/action:\"\"", L"/action \"\"", L"-action:\"\"", L"-action \"\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_FALSE(parser.HasVal(L"action"));
@@ -282,6 +300,7 @@ TEST(CCmdLineParser, SingleArgStringSingleQuote)
 	CString args[] = { L"/action:\"\"\"\"", L"/action \"\"\"\"", L"-action:\"\"\"\"", L"-action \"\"\"\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -294,6 +313,7 @@ TEST(CCmdLineParser, SingleArgStringDoubleQuote)
 	CString args[] = { L"/action:\"\"\"\"\"\"", L"/action \"\"\"\"\"\"", L"-action:\"\"\"\"\"\"", L"-action \"\"\"\"\"\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -306,6 +326,7 @@ TEST(CCmdLineParser, SingleArgNumberValue)
 	CString args[] = { L"/action:10", L"/action 10", L"-action:10", L"-action 10" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -320,6 +341,7 @@ TEST(CCmdLineParser, SingleArgNumberValueQuoted)
 	CString args[] = { L"/action:\"10\"", L"/action \"10\"", L"-action:\"10\"", L"-action \"10\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -334,6 +356,7 @@ TEST(CCmdLineParser, SingleArgNumberValuePrefix)
 	CString args[] = { L"/action:010", L"/action 010", L"-action:010", L"-action 010" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -348,6 +371,7 @@ TEST(CCmdLineParser, SingleArgQuotedArg1)
 	CString args[] = { L"/action:\"/test\"", L"/action \"/test\"", L"-action:\"/test\"", L"-action \"/test\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -360,6 +384,7 @@ TEST(CCmdLineParser, SingleArgQuotedArg2)
 	CString args[] = { L"/action:\"-test\"", L"/action \"-test\"", L"-action:\"-test\"", L"-action \"-test\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -372,6 +397,7 @@ TEST(CCmdLineParser, SingleArgBrokenQuote)
 	CString args[] = { L"/action:\"-test", L"/action \"-test", L"-action \"-test", L"-action:\"-test" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -385,6 +411,7 @@ TEST(CCmdLineParser, SingleArgBrokenQuoteAtEnd)
 	CString args[] = { L"/action:\"", L"/action \"", L"-action \"", L"-action:\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_FALSE(parser.HasVal(L"action"));
@@ -396,6 +423,7 @@ TEST(CCmdLineParser, SingleArgBrokenQuoteEndDoubleQuote)
 	CString args[] = { L"/action:\"-test\"\"", L"/action \"-test\"\"", L"-action \"-test\"\"", L"-action:\"-test\"\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -409,6 +437,7 @@ TEST(CCmdLineParser, SingleArgBrokenQuote2)
 	CString args[] = { L"/action \"-test \"bla\"", L"/action:\"-test \"bla\"", L"-action \"-test \"bla\"", L"-action:\"-test \"bla\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -423,6 +452,7 @@ TEST(CCmdLineParser, SingleArgBrokenQuote3)
 	CString args[] = { L"/action \"-test:\"bla\"", L"/action:\"-test:\"bla\"", L"-action \"-test:\"bla\"", L"-action:\"-test:\"bla\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -437,6 +467,7 @@ TEST(CCmdLineParser, MultiArgSimpleArgs)
 	CString args[] = { L"/action /rev", L"/action -rev", L"-action -rev", L"-action /rev" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_FALSE(parser.HasVal(L"action"));
@@ -454,6 +485,7 @@ TEST(CCmdLineParser, MultiArgSimpleArgsDoubleSpace)
 	CString args[] = { L"/action  /rev", L"/action  -rev", L"-action  -rev", L"-action  /rev" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_FALSE(parser.HasVal(L"action"));
@@ -471,6 +503,7 @@ TEST(CCmdLineParser, MultiArgMixedArgs1)
 	CString args[] = { L"/action log /rev", L"/action log -rev", L"-action log -rev", L"-action log /rev" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -487,6 +520,7 @@ TEST(CCmdLineParser, MultiArgMixedArgs2)
 	CString args[] = { L"/action /rev def", L"/action -rev def", L"-action -rev def", L"-action /rev def" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_FALSE(parser.HasVal(L"action"));
@@ -501,6 +535,7 @@ TEST(CCmdLineParser, MultiArgStringSpaceValue)
 	CString args[] = { L"/action:log 2 /rev def", L"/action log 2 -rev def", L"-action:log 2 -rev def", L"-action log 2 /rev def" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -520,6 +555,7 @@ TEST(CCmdLineParser, MultiArgStringSpaceLeftOverQuote)
 	CString args[] = { L"/action:log \"2 /rev def", L"/action log \"2 -rev def", L"-action:log \"2 -rev def", L"-action log \"2 /rev def" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -535,6 +571,7 @@ TEST(CCmdLineParser, MultiArgStringSpaceValueQuoted)
 	CString args[] = { L"/action:\"log 2\" /rev def", L"/action \"log 2\" -rev def", L"-action:\"log 2\" -rev def", L"-action \"log 2\" /rev def" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -550,6 +587,7 @@ TEST(CCmdLineParser, MultiArgStringSpaceValueQuotedWithQuote)
 	CString args[] = { L"/action:\"log \"\"2\" /rev def", L"/action \"log \"\"2\" -rev def", L"-action:\"log \"\"2\" -rev def", L"-action \"log \"\"2\" /rev def" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -565,6 +603,7 @@ TEST(CCmdLineParser, MultiArgStringSpaceValueQuoted2)
 	CString args[] = { L"/action:\" log 2 \" /rev def", L"/action \" log 2 \" -rev def", L"-action:\" log 2 \" -rev def", L"-action \" log 2 \" /rev def" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -580,6 +619,7 @@ TEST(CCmdLineParser, MultiArgStringSpaceValueQuotedWithQuote2)
 	CString args[] = { L"/action:\" log 2 \"\"\" /rev def", L"/action \" log 2 \"\"\" -rev def", L"-action:\" log 2 \"\"\" -rev def", L"-action \" log 2 \"\"\" /rev def" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -595,6 +635,7 @@ TEST(CCmdLineParser, MultiArgValueTwice)
 	CString args[] = { L"/action:\"log\" /action:\"log2\"", L"/action \"log\" /action \"log2\"", L"-action:\"log\" -action:\"log2\"", L"-action \"log\" -action \"log2\"", L"/action:\"log\" -action:\"log2\"", L"/action \"log\" -action \"log2\"", L"-action:\"log\" /action:\"log2\"", L"-action \"log\" /action \"log2\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"action"));
 		EXPECT_TRUE(parser.HasVal(L"action"));
@@ -607,6 +648,7 @@ TEST(CCmdLineParser, SingleArgPath)
 	CString args[] = { L"/path:C:\\test", L"/path C:\\test", L"-path C:\\test", L"-path C:\\test" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"path"));
 		EXPECT_TRUE(parser.HasVal(L"path"));
@@ -619,6 +661,7 @@ TEST(CCmdLineParser, SingleArgPathQuoted)
 	CString args[] = { L"/path:\"C:\\test\"", L"/path \"C:\\test\"", L"-path \"C:\\test\"", L"-path \"C:\\test\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"path"));
 		EXPECT_TRUE(parser.HasVal(L"path"));
@@ -631,6 +674,7 @@ TEST(CCmdLineParser, SingleArgPathQuotedBackslashAtEnd)
 	CString args[] = { L"/path:\"C:\\test\\\"", L"/path \"C:\\test\\\"", L"-path \"C:\\test\\\"", L"-path \"C:\\test\\\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"path"));
 		EXPECT_TRUE(parser.HasVal(L"path"));
@@ -643,6 +687,7 @@ TEST(CCmdLineParser, SingleArgUnixPath)
 	CString args[] = { L"/path:C:/test", L"/path C:/test", L"-path C:/test", L"-path C:/test" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"path"));
 		EXPECT_TRUE(parser.HasVal(L"path"));
@@ -658,6 +703,7 @@ TEST(CCmdLineParser, SingleArgUnixPathQuoted)
 	CString args[] = { L"/path:\"C:/test\"", L"/path \"C:/test\"", L"-path \"C:/test\"", L"-path \"C:/test\"" };
 	for (const CString& arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CCmdLineParser parser(arg);
 		EXPECT_TRUE(parser.HasKey(L"path"));
 		EXPECT_TRUE(parser.HasVal(L"path"));
@@ -687,6 +733,7 @@ TEST(CCmdLineParser, EscapeValue)
 	LPCWSTR args[] = { L"", L" ", L"\"", L"\"\"", L"\" \"", L"\"\"\\", L"ascii", L"something\\", L"C:\\Test", L"some\\\"thing", L"something\\\"", L"some\"thing", L"some\"\"thing", L"something\"\\\""};
 	for (auto arg : args)
 	{
+		SCOPED_TRACE("arg=\"" + CUnicodeUtils::GetUTF8(arg) + "\"");
 		CheckEscapeValue(CCmdLineParser::EscapeValue(CString(arg)), arg);
 		CheckEscapeValue(CCmdLineParser::EscapeValue(std::wstring_view(arg)).c_str(), arg);
 	}
