@@ -28,7 +28,7 @@ public:
 	CTortoiseGitBlameDataRepositoryFixture() : CBasicGitWithTestRepoFixture(L"blame") {};
 };
 
-INSTANTIATE_TEST_SUITE_P(CTortoiseGitBlameData, CTortoiseGitBlameDataRepositoryFixture, testing::Values(LIBGIT));
+INSTANTIATE_TEST_SUITE_P(CTortoiseGitBlameData, CTortoiseGitBlameDataRepositoryFixture, testing::Values(LIBGIT), GitBackendName);
 
 namespace
 {
@@ -44,6 +44,7 @@ namespace
 		BYTE_VECTOR blameData;
 		BYTE_VECTOR err;
 		EXPECT_EQ(0, g_Git.Run(cmd, &blameData, &err));
+		EXPECT_STREQ(L"", static_cast<CString>(err));
 		return blameData;
 	}
 
@@ -59,7 +60,7 @@ namespace
 	{
 		ASSERT_EQ(expectedLines.size(), data.GetNumberOfLines());
 		for (size_t i = 0; i < expectedLines.size(); ++i)
-			EXPECT_STREQ(expectedLines[i], data.GetUtf8Line(i));
+			EXPECT_STREQ(expectedLines[i], data.GetUtf8Line(i)) << "i=" << i << " failed";
 	}
 }
 

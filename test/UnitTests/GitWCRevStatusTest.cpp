@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2018, 2020, 2025 - TortoiseGit
+// Copyright (C) 2018, 2020, 2025-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -34,9 +34,9 @@ class GitWCRevStatusCBasicGitWithTestBareRepositoryFixture : public CBasicGitWit
 {
 };
 
-INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithTestRepoFixture, testing::Values(LIBGIT2));
-INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, testing::Values(LIBGIT2));
-INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithTestBareRepositoryFixture, testing::Values(LIBGIT2));
+INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithTestRepoFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithEmptyRepositoryFixture, testing::Values(LIBGIT2), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(GitWCRevStatus, GitWCRevStatusCBasicGitWithTestBareRepositoryFixture, testing::Values(LIBGIT2), GitBackendName);
 
 TEST(GitWCRevStatus, NotExists)
 {
@@ -302,9 +302,7 @@ TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
 	EXPECT_STREQ("Sven Strickroth", GitStat.HeadAuthor.c_str());
 	EXPECT_STREQ("email@cs-ware.de", GitStat.HeadEmail.c_str());
 
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -f master2", &output, nullptr, CP_UTF8));
-	EXPECT_STREQ(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master2");
 
 	GitWCRev_t GitStat2;
 	EXPECT_EQ(0, GetStatusUnCleanPath(m_Dir.GetTempDir(), GitStat2));
@@ -398,9 +396,7 @@ TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, Basic)
 
 TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, GitWCRevignore)
 {
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -f master", &output, nullptr, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
 
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(m_Dir.GetTempDir() + L"\\.GitWCRevignore", L"\n"));
 
@@ -514,9 +510,7 @@ TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, GitWCRevignore)
 
 TEST_P(GitWCRevStatusCBasicGitWithTestRepoFixture, PathNormalize)
 {
-	CString output;
-	EXPECT_EQ(0, m_Git.Run(L"git.exe checkout -f master", &output, nullptr, CP_UTF8));
-	EXPECT_STRNE(L"", output);
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
 
 	GitWCRev_t GitStat;
 	EXPECT_EQ(0, GetStatusUnCleanPath(m_Dir.GetTempDir() + L"\\copy\\.\\ansi.txt", GitStat));

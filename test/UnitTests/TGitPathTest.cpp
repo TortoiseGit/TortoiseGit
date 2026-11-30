@@ -24,6 +24,7 @@
 #include "StringUtils.h"
 #include "PreserveChdir.h"
 #include "AutoTempDir.h"
+#include "gtest_helper.h"
 
 TEST(CTGitPath, GetDirectoryTest)
 {
@@ -699,6 +700,7 @@ TEST(CTGitPath, ParserFromLsFileSimple_Invalid)
 
 	for (int i = 1; i < sizeof(git_ls_file_d_z_output); ++i)
 	{
+		SCOPED_TRACE("i=" + std::to_string(i));
 		if (i == 10)
 			continue;
 		CGitByteArray byteArray;
@@ -1548,6 +1550,7 @@ TEST(CTGitPath, ParserFromLog_Invalid)
 {
 	for (int i = 1; i < 84; ++i)
 	{
+		SCOPED_TRACE("i=" + std::to_string(i));
 		constexpr char git_ls_file_u_t_z_output[] = { "M 100644 1f9f46da1ee155aa765d6e379d9d19853358cb07 1	bla.txt\0M 100644 3aa011e7d3609ab9af90c4b10f616312d2be422f 2	bla.txt\0M 100644 56d252d69d535834b9fbfa6f6a633ecd505ea2e6 3	bla.txt" };
 		if (i == 60)
 			continue;
@@ -1558,6 +1561,7 @@ TEST(CTGitPath, ParserFromLog_Invalid)
 	}
 	for (int i = 1; i < 129; ++i)
 	{
+		SCOPED_TRACE("i=" + std::to_string(i));
 		constexpr char git_difftree_output[] = { "3	6	.gitmodules\0""1	1	appveyor.yml\0""4	4	\0ext/build/gtest.vcxproj\0ext/build/googletest.vcxproj\0""3	3	\0ext/build/gtest.vcxproj.filters" };
 		if (i == 16 || i == 33 || i == 91)
 			continue;
@@ -1643,6 +1647,7 @@ TEST(CTGitPath, FillBasedOnIndexFlags)
 	CString filenames[] = { L"versioned", L"assume-unchanged", L"skip-worktree", L"unversioned", L"a/versioned", L"a/assume-unchanged", L"a/skip-worktree", L"a/unversioned", L"b/versioned", L"b/assume-unchanged", L"b/skip-worktree", L"b/unversioned" };
 	for (const CString& filename : filenames)
 	{
+		SCOPED_TRACE("filename=\"" + CUnicodeUtils::GetUTF8(filename) + "\"");
 		CString filenameWithPath = tmpDir.GetTempDir() + L'\\' + filename;
 		EXPECT_TRUE(CStringUtils::WriteStringToTextFile(filenameWithPath, L"something"));
 		EXPECT_TRUE(git_index_add_bypath(gitindex, CUnicodeUtils::GetUTF8(filename)) == 0);
@@ -1763,6 +1768,7 @@ TEST(CTGitPath, ParserFromLsFile_Invalid)
 	constexpr char git_ls_file_u_t_z_output[] = { "H 160000 d4eaf3c5d0994eb0112c17aa3c732022eb9fdf6b 0	ext/gtest" };
 	for (int i = 1; i < sizeof(git_ls_file_u_t_z_output) - 1; ++i)
 	{
+		SCOPED_TRACE("i=" + std::to_string(i));
 		CGitByteArray byteArray;
 		byteArray.append(git_ls_file_u_t_z_output, i);
 		CTGitPathList testList;
@@ -2111,18 +2117,17 @@ TEST(CTGitPath, HashStashDir)
 	CString file(tmpDir.GetTempDir() + L"\\file");
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, L"don't care"));
 
-	CString output;
-	EXPECT_EQ(0, g_Git.Run(L"git add file", &output, CP_UTF8));
-	EXPECT_EQ(0, g_Git.Run(L"git commit -m \"test\"", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe add file");
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe commit -m \"test\"");
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, L"don't care even more"));
-	EXPECT_EQ(0, g_Git.Run(L"git stash", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe stash");
 	EXPECT_TRUE(path.HasStashDir());
 
 	// check for packed stash
-	EXPECT_EQ(0, g_Git.Run(L"git pack-refs --all", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe pack-refs --all");
 	EXPECT_TRUE(path.HasStashDir());
 
-	EXPECT_EQ(0, g_Git.Run(L"git stash clear", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe stash clear");
 	EXPECT_FALSE(path.HasStashDir());
 
 	file = tmpDir.GetTempDir() + L"\\.git\\packed-refs";

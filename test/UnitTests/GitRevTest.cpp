@@ -29,8 +29,8 @@ class GitRevCBasicGitWithTestRepoBareFixture : public CBasicGitWithTestRepoBareF
 {
 };
 
-INSTANTIATE_TEST_SUITE_P(GitRev, GitRevCBasicGitWithTestRepoFixture, testing::Values(LIBGIT, LIBGIT2, LIBGIT2_ALL));
-INSTANTIATE_TEST_SUITE_P(GitRev, GitRevCBasicGitWithTestRepoBareFixture, testing::Values(LIBGIT, LIBGIT2, LIBGIT2_ALL));
+INSTANTIATE_TEST_SUITE_P(GitRev, GitRevCBasicGitWithTestRepoFixture, testing::Values(LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(GitRev, GitRevCBasicGitWithTestRepoBareFixture, testing::Values(LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
 
 static void GetRevParsingTests()
 {

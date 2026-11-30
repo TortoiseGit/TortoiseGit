@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2018-2019, 2021-2022 - TortoiseGit
+// Copyright (C) 2018-2019, 2021-2022, 2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -160,7 +160,7 @@ TEST(CPatch, Parse_GitDiffPatch)
 		EXPECT_EQ(1, chunk->lRemoveStart);
 		ASSERT_EQ(30, chunk->arLinesStates.GetCount());
 		for (int i = 0; i < 30; ++i)
-			ASSERT_EQ(static_cast<DWORD>(PATCHSTATE_REMOVED), chunk->arLinesStates.GetAt(i));
+			ASSERT_EQ(static_cast<DWORD>(PATCHSTATE_REMOVED), chunk->arLinesStates.GetAt(i)) << "i=" << i << " failed";
 	}
 	{
 		auto& chunks = patch.GetChunks(2);

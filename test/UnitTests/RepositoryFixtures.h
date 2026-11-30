@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2015-2018, 2021, 2023 - TortoiseGit
+// Copyright (C) 2015-2018, 2021, 2023, 2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -22,6 +22,7 @@
 #include "StringUtils.h"
 #include "PathUtils.h"
 #include "DirFileEnum.h"
+#include "gtest_helper.h"
 
 enum config
 {
@@ -29,6 +30,18 @@ enum config
 	LIBGIT2,
 	LIBGIT,
 	GIT_CLI,
+};
+
+inline constexpr auto GitBackendName = [](const auto& info) -> std::string
+{
+	switch (info.param)
+	{
+	case GIT_CLI:		return "GitCLI";
+	case LIBGIT:		return "LibGit";
+	case LIBGIT2:		return "LibGit2";
+	case LIBGIT2_ALL:	return "LibGit2All";
+	default:			ATLASSERT(false); return "Unknown";
+	}
 };
 
 static bool GetResourcesDir(CString& resourcesDir)
@@ -192,18 +205,10 @@ protected:
 	virtual void SetUp() override
 	{
 		CBasicGitFixture::SetUp();
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe init", &output, CP_UTF8));
-		EXPECT_STRNE(L"", output);
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe config core.autocrlf false", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe config user.name User", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe config user.email user@example.com", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q");
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config core.autocrlf false");
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config user.name User");
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config user.email user@example.com");
 	}
 };
 
@@ -213,8 +218,6 @@ protected:
 	virtual void SetUp() override
 	{
 		CBasicGitFixture::SetUp();
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe init --bare", &output, CP_UTF8));
-		EXPECT_STRNE(L"", output);
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q --bare");
 	}
 };
