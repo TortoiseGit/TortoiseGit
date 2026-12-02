@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2008-2025 - TortoiseGit
+// Copyright (C) 2008-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -215,6 +215,10 @@ public:
 	using std::vector<CGitTreeItem>::empty;
 	using std::vector<CGitTreeItem>::size;
 	using std::vector<CGitTreeItem>::operator[];
+
+#ifdef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
+	inline CGitHash GetHEADHash() const { return m_Head; }
+#endif
 
 private:
 	int ReadTreeRecursive(git_repository& repo, const git_tree* tree, const CString& base);
