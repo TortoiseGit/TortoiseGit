@@ -203,6 +203,9 @@
     <ClInclude Include="..\Git\GitMailmap.h">
       <Filter>Git</Filter>
     </ClInclude>
+    <ClInclude Include="..\Utils\SmartLibgit2Ref.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="TGitCache.rc">
