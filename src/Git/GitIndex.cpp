@@ -370,7 +370,7 @@ static __int64 ReadModifyTime(HANDLE file, __int64& modifyTime)
 	return true;
 }
 
-int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const CStringA& headRef)
+int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const std::string_view headRef)
 {
 	ATLASSERT(m_Head.IsEmpty());
 
@@ -406,8 +406,6 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const CS
 	if (size != fileSize.LowPart)
 		return -1;
 
-	CStringA hash;
-	CStringA ref;
 	for (DWORD i = 0; i < fileSize.LowPart;)
 	{
 		if (buff[i] == '#' || buff[i] == '^')
@@ -419,32 +417,34 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const CS
 					break;
 			}
 			++i;
+			continue;
 		}
 
-		if (i >= fileSize.LowPart)
-			break;
-
+		const DWORD hashStart = i;
 		while (buff[i] != ' ')
 		{
-			hash.AppendChar(buff[i]);
 			++i;
 			if (i == fileSize.LowPart)
 				break;
 		}
+		const DWORD hashEnd = i;
 
 		++i;
 		if (i >= fileSize.LowPart)
 			break;
 
+		const DWORD refNameStart = i;
 		while (buff[i] != '\n')
 		{
-			ref.AppendChar(buff[i]);
 			++i;
 			if (i == fileSize.LowPart)
 				break;
 		}
+		const DWORD refNameEnd = i;
 
-		if (ref.GetLength() > static_cast<int>(strlen("refs/heads/")) && hash.GetLength() == 2 * GIT_HASH_SIZE && ref == headRef)
+		const std::string_view ref(&buff[refNameStart], refNameEnd - refNameStart);
+		const std::string_view hash(&buff[hashStart], hashEnd - hashStart);
+		if (ref.size() > strlen("refs/heads/") && hash.size() == 2 * GIT_HASH_SIZE && ref == headRef)
 		{
 			CGitHash refHash = CGitHash::FromHexStr(hash);
 			if (refHash.IsEmpty())
@@ -454,8 +454,6 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const CS
 			m_bRefFromPackRefFile = true;
 			return 0;
 		}
-		hash.Empty();
-		ref.Empty();
 
 		while (buff[i] == '\n')
 		{
@@ -531,7 +529,7 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 			nullptr);
 
 		if (!href) // may be a reference in packed-refs file or unborn branch
-			return ReadHeadHashFromPackedRefs(gitdir, CUnicodeUtils::GetUTF8(ref));
+			return ReadHeadHashFromPackedRefs(gitdir, CUnicodeUtils::StdGetUTF8(std::wstring_view(ref, ref.GetLength())));
 
 		ReadFile(href, buffer, 2 * GIT_HASH_SIZE, &size, nullptr);
 		if (size != 2 * GIT_HASH_SIZE)
