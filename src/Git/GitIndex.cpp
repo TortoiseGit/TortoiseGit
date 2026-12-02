@@ -370,9 +370,9 @@ static __int64 ReadModifyTime(HANDLE file, __int64& modifyTime)
 	return true;
 }
 
-int CGitHeadFileList::GetPackRef(const CString &gitdir)
+int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const CStringA& headRef)
 {
-	ATLASSERT(m_PackRefMap.empty());
+	ATLASSERT(m_Head.IsEmpty());
 
 	m_PackRefFile = g_AdminDirMap.GetAdminDirConcat(gitdir, L"packed-refs");
 
@@ -444,11 +444,15 @@ int CGitHeadFileList::GetPackRef(const CString &gitdir)
 				break;
 		}
 
-		if (!ref.IsEmpty())
+		if (ref.GetLength() > static_cast<int>(strlen("refs/heads/")) && hash.GetLength() == 2 * GIT_HASH_SIZE && ref == headRef)
 		{
 			CGitHash refHash = CGitHash::FromHexStr(hash);
-			if (!refHash.IsEmpty())
-				m_PackRefMap[CUnicodeUtils::GetUnicode(ref)] = refHash;
+			if (refHash.IsEmpty())
+				return -1;
+
+			m_Head = refHash;
+			m_bRefFromPackRefFile = true;
+			return 0;
 		}
 		hash.Empty();
 		ref.Empty();
@@ -460,6 +464,8 @@ int CGitHeadFileList::GetPackRef(const CString &gitdir)
 				break;
 		}
 	}
+
+	// ref not found -> unborn branch
 	return 0;
 }
 int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
@@ -525,17 +531,7 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 			nullptr);
 
 		if (!href) // may be a reference in packed-refs file or unborn branch
-		{
-			if (GetPackRef(gitdir))
-				return -1;
-
-			if (m_PackRefMap.find(ref) == m_PackRefMap.end()) // unborn branch
-				return 0;
-
-			m_bRefFromPackRefFile = true;
-			m_Head = m_PackRefMap[ref];
-			return 0;
-		}
+			return ReadHeadHashFromPackedRefs(gitdir, CUnicodeUtils::GetUTF8(ref));
 
 		ReadFile(href, buffer, 2 * GIT_HASH_SIZE, &size, nullptr);
 		if (size != 2 * GIT_HASH_SIZE)
