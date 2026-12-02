@@ -183,7 +183,7 @@ struct CGitTreeItem
 class CGitHeadFileList : private std::vector<CGitTreeItem>
 {
 private:
-	int ReadHeadHashFromPackedRefs(const CString& gitdir, const CStringA& headRef);
+	int ReadHeadHashFromPackedRefs(const CString& gitdir, const std::string_view headRef);
 
 	__time64_t	m_LastModifyTimeHead = 0;
 	__time64_t	m_LastModifyTimeRef = 0;
