@@ -183,7 +183,7 @@ struct CGitTreeItem
 class CGitHeadFileList : private std::vector<CGitTreeItem>
 {
 private:
-	int GetPackRef(const CString &gitdir);
+	int ReadHeadHashFromPackedRefs(const CString& gitdir, const CStringA& headRef);
 
 	__time64_t	m_LastModifyTimeHead = 0;
 	__time64_t	m_LastModifyTimeRef = 0;
@@ -198,8 +198,6 @@ private:
 	CString		m_Gitdir;
 	CString		m_PackRefFile;
 	bool		m_bRefFromPackRefFile = false;
-
-	std::map<CString,CGitHash> m_PackRefMap;
 
 public:
 	CGitHeadFileList() = default;
