@@ -360,31 +360,23 @@ int CGitIndexList::GetFileStatus(const CString& gitdir, const CString& path, git
 	return -1;
 }
 
-// This method is assumed to be called with m_SharedMutex locked.
+static __int64 ReadModifyTime(HANDLE file, __int64& modifyTime)
+{
+	FILETIME ft;
+	if (!::GetFileTime(file, nullptr, nullptr, &ft))
+		return false;
+
+	modifyTime = static_cast<__int64>(ft.dwHighDateTime) << 32 | ft.dwLowDateTime;
+	return true;
+}
+
 int CGitHeadFileList::GetPackRef(const CString &gitdir)
 {
-	CString PackRef = g_AdminDirMap.GetAdminDirConcat(gitdir, L"packed-refs");
+	ATLASSERT(m_PackRefMap.empty());
 
-	__int64 mtime = 0, packsize = -1;
-	if (CGit::GetFileModifyTime(PackRef, &mtime, nullptr, &packsize))
-	{
-		//packed refs is not existed
-		this->m_PackRefFile.Empty();
-		this->m_PackRefMap.clear();
-		return 0;
-	}
-	else if (mtime == m_LastModifyTimePackRef && packsize == m_LastFileSizePackRef)
-		return 0;
-	else
-	{
-		this->m_PackRefFile = PackRef;
-		this->m_LastModifyTimePackRef = mtime;
-		this->m_LastFileSizePackRef = packsize;
-	}
+	m_PackRefFile = g_AdminDirMap.GetAdminDirConcat(gitdir, L"packed-refs");
 
-	m_PackRefMap.clear();
-
-	CAutoFile hfile = CreateFile(PackRef,
+	CAutoFile hfile = CreateFile(m_PackRefFile,
 		GENERIC_READ,
 		FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE,
 		nullptr,
@@ -392,11 +384,15 @@ int CGitHeadFileList::GetPackRef(const CString &gitdir)
 		FILE_ATTRIBUTE_NORMAL,
 		nullptr);
 
-	if (!hfile)
-		return -1;
+	if (!hfile) // no need for packed-refs file to exist
+		return 0;
 
 	LARGE_INTEGER fileSize;
 	if (!::GetFileSizeEx(hfile, &fileSize) || fileSize.QuadPart >= INT_MAX)
+		return -1;
+	m_LastFileSizePackRef = fileSize.QuadPart;
+
+	if (!ReadModifyTime(hfile, m_LastModifyTimePackRef))
 		return -1;
 
 	DWORD size = 0;
@@ -475,9 +471,6 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 	m_HeadFile = m_Gitdir;
 	m_HeadFile += L"HEAD";
 
-	if (CGit::GetFileModifyTime(m_HeadFile, &m_LastModifyTimeHead, nullptr, &m_LastFileSizeHead))
-		return -1;
-
 	CAutoFile hfile = CreateFile(m_HeadFile,
 		GENERIC_READ,
 		FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE,
@@ -489,6 +482,14 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 	if (!hfile)
 		return -1;
 
+	LARGE_INTEGER fileSize;
+	if (!::GetFileSizeEx(hfile, &fileSize))
+		return -1;
+	m_LastFileSizeHead = fileSize.QuadPart;
+
+	if (!ReadModifyTime(hfile, m_LastModifyTimeHead))
+		return -1;
+
 	DWORD size = 0;
 	unsigned char buffer[2 * GIT_HASH_SIZE];
 	ReadFile(hfile, buffer, static_cast<DWORD>(strlen("ref:")), &size, nullptr);
@@ -497,9 +498,7 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 	buffer[strlen("ref:")] = '\0';
 	if (strcmp(reinterpret_cast<const char*>(buffer), "ref:") == 0)
 	{
-		m_HeadRefFile.Empty();
-		LARGE_INTEGER fileSize;
-		if (!::GetFileSizeEx(hfile, &fileSize) || fileSize.QuadPart < static_cast<int>(strlen("ref:") + 1) || fileSize.QuadPart >= 100 * 1024 * 1024)
+		if (m_LastFileSizeHead < static_cast<int>(strlen("ref:") + 1) || m_LastFileSizeHead >= 100 * 1024 * 1024)
 			return -1;
 
 		{
@@ -517,24 +516,6 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 		m_HeadRefFile = g_AdminDirMap.GetAdminDir(gitdir) + m_HeadRefFile;
 		m_HeadRefFile.Replace(L'/', L'\\');
 
-		__int64 time;
-		if (CGit::GetFileModifyTime(m_HeadRefFile, &time, nullptr))
-		{
-			if (GetPackRef(gitdir))
-				return -1;
-			if (m_PackRefMap.find(ref) != m_PackRefMap.end())
-			{
-				m_bRefFromPackRefFile = true;
-				m_Head = m_PackRefMap[ref];
-				return 0;
-			}
-
-			// unborn branch
-			m_Head.Empty();
-
-			return 0;
-		}
-
 		CAutoFile href = CreateFile(m_HeadRefFile,
 			GENERIC_READ,
 			FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE,
@@ -543,13 +524,13 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 			FILE_ATTRIBUTE_NORMAL,
 			nullptr);
 
-		if (!href)
+		if (!href) // may be a reference in packed-refs file or unborn branch
 		{
 			if (GetPackRef(gitdir))
 				return -1;
 
-			if (m_PackRefMap.find(ref) == m_PackRefMap.end())
-				return -1;
+			if (m_PackRefMap.find(ref) == m_PackRefMap.end()) // unborn branch
+				return 0;
 
 			m_bRefFromPackRefFile = true;
 			m_Head = m_PackRefMap[ref];
@@ -562,16 +543,12 @@ int CGitHeadFileList::ReadHeadHash(const CString& gitdir)
 
 		m_Head = CGitHash::FromHexStr(std::string_view(reinterpret_cast<const char*>(buffer), size));
 
-		m_LastModifyTimeRef = time;
-
-		return 0;
+		return ReadModifyTime(href, m_LastModifyTimeRef) ? 0 : -1;
 	}
 
 	ReadFile(hfile, buffer + static_cast<DWORD>(strlen("ref:")), 2 * GIT_HASH_SIZE - static_cast<DWORD>(strlen("ref:")), &size, nullptr);
 	if (size != 2 * GIT_HASH_SIZE - static_cast<DWORD>(strlen("ref:")))
 		return -1;
-
-	m_HeadRefFile.Empty();
 
 	m_Head = CGitHash::FromHexStr(std::string_view(reinterpret_cast<const char*>(buffer), 2 * GIT_HASH_SIZE));
 
