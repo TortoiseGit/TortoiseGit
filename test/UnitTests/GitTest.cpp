@@ -445,6 +445,9 @@ TEST_P(CBasicGitWithTestRepoFixture, GetCurrentBranch)
 	EXPECT_STREQ(L"(no branch)", m_Git.GetCurrentBranch());
 	EXPECT_STREQ(L"560deea87853158b22d0c0fd73f60a458d47838a", m_Git.GetCurrentBranch(true));
 
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"560deea87853158b22d0c0fd73f60a458d47838a something"));
+	EXPECT_STREQ(L"560deea87853158b22d0c0fd73f60a458d47838a", m_Git.GetCurrentBranch(true));
+
 	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -b mäin 560deea87853158b22d0c0fd73f60a458d47838a");
 	EXPECT_STREQ(L"mäin", m_Git.GetCurrentBranch());
 
@@ -452,6 +455,19 @@ TEST_P(CBasicGitWithTestRepoFixture, GetCurrentBranch)
 
 	EXPECT_STREQ(L"orphanic", m_Git.GetCurrentBranch());
 	EXPECT_STREQ(L"orphanic", m_Git.GetCurrentBranch(true));
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"ref: refs/remotes/origin/master"));
+	EXPECT_STREQ(L"(no branch)", m_Git.GetCurrentBranch());
+	EXPECT_STREQ(L"(no branch)", m_Git.GetCurrentBranch(true));
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"0000100000000000000000000000000000000000b"));
+	EXPECT_STREQ(L"(no branch)", m_Git.GetCurrentBranch());
+	EXPECT_STREQ(L"(no branch)", m_Git.GetCurrentBranch(true));
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\refs\\heads\\.invalid", L"0000100000000000000000000000000000000000"));
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"ref: refs/heads/.invalid"));
+	EXPECT_STREQ(L"(no branch)", m_Git.GetCurrentBranch());
+	EXPECT_STREQ(L"(no branch)", m_Git.GetCurrentBranch(true));
 }
 
 TEST_P(CBasicGitWithTestRepoBareFixture, GetCurrentBranch)

@@ -377,6 +377,11 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadTreeDetached)
 	EXPECT_TRUE(headList.CheckHeadUpdate());
 	EXPECT_TRUE(headList2.CheckHeadUpdate());
 	EXPECT_TRUE(headList3.CheckHeadUpdate());
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6 something"));
+	CGitHeadFileList headList4;
+	ASSERT_NO_FATAL_FAILURE(ReadAndCheckHeadTree(headList4, m_Dir.GetTempDir()));
+	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", headList4.GetHEADHash().ToString());
 }
 
 TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadTreePackedRefs)
@@ -456,6 +461,32 @@ TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadTreePackedRefsUnbornBranch)
 	EXPECT_EQ(0, headList1.ReadTree(false));
 	EXPECT_TRUE(headList1.empty());
 	EXPECT_TRUE(headList1.GetHEADHash().IsEmpty());
+}
+
+TEST_P(GitIndexCBasicGitWithTestRepoFixture, ReadHeadTreeInvalidRef)
+{
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"ref: refs/remotes/origin/master"));
+	CGitHeadFileList headList;
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	ASSERT_EQ(-1, headList.ReadHeadHash(m_Dir.GetTempDir()));
+	EXPECT_TRUE(headList.CheckHeadUpdate());
+	EXPECT_TRUE(headList.GetHEADHash().IsEmpty());
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"0000100000000000000000000000000000000000a"));
+	CGitHeadFileList headList1;
+	EXPECT_TRUE(headList1.CheckHeadUpdate());
+	ASSERT_EQ(-1, headList1.ReadHeadHash(m_Dir.GetTempDir()));
+	EXPECT_TRUE(headList1.CheckHeadUpdate());
+	EXPECT_TRUE(headList1.GetHEADHash().IsEmpty());
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\refs\\heads\\.invalid", L"0000100000000000000000000000000000000000"));
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.git\\HEAD", L"ref: refs/heads/.invalid"));
+
+	CGitHeadFileList headList2;
+	EXPECT_TRUE(headList2.CheckHeadUpdate());
+	ASSERT_EQ(-1, headList2.ReadHeadHash(m_Dir.GetTempDir()));
+	EXPECT_TRUE(headList2.CheckHeadUpdate());
+	EXPECT_TRUE(headList2.GetHEADHash().IsEmpty());
 }
 
 TEST_P(GitIndexCBasicGitFixture, ReadHeadTreeIgnoreCase)

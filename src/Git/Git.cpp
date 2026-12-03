@@ -928,6 +928,7 @@ CString CGit::StripRefName(CString refName)
 int CGit::GetCurrentBranchFromFile(const CString &sProjectRoot, CString &sBranchOut, bool fallback)
 {
 	// read current branch name like git-gui does, by parsing the .git/HEAD file directly
+	// also see GitIndex.cpp
 
 	if ( sProjectRoot.IsEmpty() )
 		return -1;
@@ -942,34 +943,46 @@ int CGit::GetCurrentBranchFromFile(const CString &sProjectRoot, CString &sBranch
 	if (!pFile)
 		return -1;
 
-	char s[MAX_PATH] = {0};
-	fgets(s, sizeof(s), pFile);
+	constexpr size_t size = 64 * 1024; // JGit has a limit of 4 KiB
+	const auto buffer = std::make_unique_for_overwrite<char[]>(size);
+	const size_t length = fread(buffer.get(), sizeof(char), size, pFile);
 
-	const char *pfx = "ref: refs/heads/";
-	const size_t len = strlen(pfx);
+	std::string_view svBuffer{ buffer.get(), length };
+	CStringUtils::TrimRight(svBuffer);
 
-	if ( !strncmp(s, pfx, len) )
+	constexpr std::string_view refPrefix = "ref: "; // same check as in libgit2 and in JGit
+	if (svBuffer.starts_with(refPrefix))
 	{
+		if (length == size)
+			return -1; // possibly truncated ref
+
+		svBuffer.remove_prefix(refPrefix.size());
+		constexpr std::string_view refsHeadsPrefix = "refs/heads/";
+		if (!svBuffer.starts_with(refsHeadsPrefix))
+			return -1;
+
+		const std::string refString{ svBuffer }; // we need a NUL-terminated string
+		int valid = 0;
+		if (git_reference_name_is_valid(&valid, refString.data()) < 0 || !valid)
+			return -1;
+
 		//# We're on a branch.  It might not exist.  But
 		//# HEAD looks good enough to be a branch.
-		CStringA utf8Branch(s + len);
-		sBranchOut = CUnicodeUtils::GetUnicode(utf8Branch);
-		sBranchOut.TrimRight(L" \r\n\t");
+		sBranchOut = CUnicodeUtils::GetUnicode(svBuffer.substr(refsHeadsPrefix.size()));
 
 		if ( sBranchOut.IsEmpty() )
 			return -1;
 	}
 	else if (fallback)
 	{
-		std::string_view utf8Hash{s};
-		CStringUtils::TrimRight(utf8Hash);
+		if (svBuffer.size() < 2 * GIT_HASH_SIZE || svBuffer.size() > 2 * GIT_HASH_SIZE && (svBuffer[2 * GIT_HASH_SIZE] != '\t' && svBuffer[2 * GIT_HASH_SIZE] != ' ' && svBuffer[2 * GIT_HASH_SIZE] != '\r' && svBuffer[2 * GIT_HASH_SIZE] != '\n'))
+			return -1;
 		bool ok = false;
-		CGitHash hash = CGitHash::FromHexStr(utf8Hash, &ok);
+		CGitHash hash = CGitHash::FromHexStr(svBuffer.substr(0, 2 * GIT_HASH_SIZE), &ok);
 		if (ok)
 			sBranchOut = hash.ToString();
 		else
-			//# Assume this is a detached head.
-			sBranchOut = L"HEAD";
+			return -1;
 		return 1;
 	}
 	else
