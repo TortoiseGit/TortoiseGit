@@ -64,7 +64,7 @@ HWND				hTrayWnd;
 wchar_t				szCurrentCrawledPath[MAX_CRAWLEDPATHS][MAX_CRAWLEDPATHSLEN];
 int					nCurrentCrawledpathIndex = 0;
 CComAutoCriticalSection critSec;
-extern CGitIndexFileMap g_IndexFileMap;
+extern CGitHeadFileMap g_HeadFileMap;
 
 // must put this before any global variables that auto free git objects,
 // so this destructor is called after freeing git objects
@@ -557,12 +557,12 @@ DWORD WINAPI ExplorerMonitorThread(LPVOID lpvParam)
 			if (gitDir.IsEmpty())
 				continue;
 
-			auto sharedIndex = g_IndexFileMap.SafeGet(gitDir);
-			if (!sharedIndex)
+			auto headFileMap = g_HeadFileMap.SafeGet(gitDir);
+			if (!headFileMap)
 				continue;
 
 			auto textLen = GetWindowTextLength(hwndWba);
-			textLen += sharedIndex->m_branch.GetLength() + 40;
+			textLen += headFileMap->m_branch.GetLength() + 40;
 			if (titleTextBufLength < textLen)
 			{
 				titleTextBufLength = textLen;
@@ -573,23 +573,23 @@ DWORD WINAPI ExplorerMonitorThread(LPVOID lpvParam)
 			if (auto foundPos = sWindowText.find(L" ["); foundPos != std::wstring::npos)
 				sWindowText = sWindowText.substr(0, foundPos);
 
-			if (!sharedIndex->m_branch.IsEmpty())
+			if (!headFileMap->m_branch.IsEmpty())
 			{
 				sWindowText += L" [ ";
-				sWindowText += sharedIndex->m_branch;
-				if (sharedIndex->m_outgoing != static_cast<size_t>(-1))
+				sWindowText += headFileMap->m_branch;
+				if (headFileMap->m_outgoing != static_cast<size_t>(-1))
 				{
 					// upstream branch available
 					CString inOut;
-					inOut.Format(L" \u2193%lld \u2191%lld", sharedIndex->m_incoming, sharedIndex->m_outgoing);
+					inOut.Format(L" \u2193%lld \u2191%lld", headFileMap->m_incoming, headFileMap->m_outgoing);
 					sWindowText += inOut;
 				}
 				else
 					sWindowText += L" \u2302";
-				if (sharedIndex->m_stashCount)
+				if (headFileMap->m_stashCount)
 				{
 					CString sStash;
-					sStash.Format(L" \u205E%lld", sharedIndex->m_stashCount);
+					sStash.Format(L" \u205E%lld", headFileMap->m_stashCount);
 					sWindowText += sStash;
 				}
 				sWindowText += L" ]";

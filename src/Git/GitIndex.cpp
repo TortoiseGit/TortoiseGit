@@ -45,7 +45,6 @@ CGitIndexList::CGitIndexList()
 {
 #ifndef TGIT_TESTS_ONLY
 	m_iMaxCheckSize = static_cast<__int64>(CRegDWORD(L"Software\\TortoiseGit\\TGitCacheCheckContentMaxSize", 10 * 1024)) * 1024; // stored in KiB
-	m_bCalculateIncomingOutgoing = (CRegStdDWORD(L"Software\\TortoiseGit\\ModifyExplorerTitle", TRUE) != FALSE);
 #endif
 }
 
@@ -152,14 +151,12 @@ int CGitIndexList::ReadIndex(const CString& dgitdir)
 
 	DoSortFilenametSortVector(*this, IsIgnoreCase());
 
-	ReadIncomingOutgoing(repository);
-
 	CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": Reloaded index for repo: %s\n", static_cast<LPCWSTR>(dgitdir));
 
 	return 0;
 }
 
-int CGitIndexList::ReadIncomingOutgoing(git_repository* repository)
+int CGitHeadFileList::ReadIncomingOutgoing(git_repository* repository)
 {
 	ATLASSERT(m_stashCount == 0 && m_outgoing == static_cast<size_t>(-1) && m_incoming == static_cast<size_t>(-1) && m_branch.IsEmpty());
 
@@ -382,6 +379,13 @@ static __int64 ReadModifyTime(HANDLE file, __int64& modifyTime)
 
 	modifyTime = static_cast<__int64>(ft.dwHighDateTime) << 32 | ft.dwLowDateTime;
 	return true;
+}
+
+CGitHeadFileList::CGitHeadFileList()
+{
+#ifndef TGIT_TESTS_ONLY
+	m_bCalculateIncomingOutgoing = (CRegStdDWORD(L"Software\\TortoiseGit\\ModifyExplorerTitle", TRUE) != FALSE);
+#endif
 }
 
 int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const std::string_view headRef, const bool ignoreCase)
@@ -703,6 +707,8 @@ int CGitHeadFileList::ReadTree(CAutoRepository& repository, const bool ignoreCas
 	DoSortFilenametSortVector(*this, ignoreCase);
 
 	CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": Reloaded HEAD tree (commit is %s) for repo: %s\n", static_cast<LPCWSTR>(m_Head.ToString()), static_cast<LPCWSTR>(m_Gitdir));
+
+	ReadIncomingOutgoing(repository);
 
 	return 0;
 }
