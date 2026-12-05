@@ -53,10 +53,6 @@ class CGitIndexList : private std::vector<CGitIndex>
 {
 public:
 	BOOL		m_bHasConflicts = FALSE;
-	CString		m_branch;
-	size_t		m_incoming = static_cast<size_t>(-1);
-	size_t		m_outgoing = static_cast<size_t>(-1);
-	size_t		m_stashCount = 0;
 	inline bool IsIgnoreCase() const { return m_iIndexCaps & GIT_INDEX_CAPABILITY_IGNORE_CASE; }
 
 	CGitIndexList();
@@ -64,7 +60,6 @@ public:
 
 	bool HasIndexChangedOnDisk(const CString& gitdir) const;
 	int ReadIndex(const CString& dotgitdir);
-	int ReadIncomingOutgoing(git_repository* repo);
 	int GetFileStatus(const CString& gitdir, const CString& path, git_wc_status2_t& status, CGitHash* pHash = nullptr) const;
 	int GetFileStatus(CAutoRepository& repository, const CString& gitdir, const CGitIndex& entry, git_wc_status2_t& status, __int64 time, __int64 filesize, bool isSymlink) const;
 
@@ -85,7 +80,7 @@ private:
 
 	int		m_iIndexCaps = GIT_INDEX_CAPABILITY_IGNORE_CASE | GIT_INDEX_CAPABILITY_NO_SYMLINKS;
 	__int64 m_iMaxCheckSize = 10 * 1024 * 1024;
-	bool	m_bCalculateIncomingOutgoing = true;
+
 	CAutoConfig config;
 	int GetFileStatus(const CString& gitdir, const CString& path, git_wc_status2_t& status, __int64 time, __int64 filesize, bool isSymlink, CGitHash* pHash = nullptr) const;
 };
@@ -203,8 +198,10 @@ private:
 	bool		m_bRefFromPackRefFile = false;
 	bool		m_bRepoHasRefTable = false;
 
+	bool m_bCalculateIncomingOutgoing = true;
+
 public:
-	CGitHeadFileList() = default;
+	CGitHeadFileList();
 
 	int ReadHeadHashAndTree(const CString& gitdir, const bool ignoreCase);
 	bool CheckHeadUpdate() const;
@@ -217,6 +214,11 @@ public:
 	using std::vector<CGitTreeItem>::size;
 	using std::vector<CGitTreeItem>::operator[];
 
+	CString m_branch;
+	size_t m_incoming = static_cast<size_t>(-1);
+	size_t m_outgoing = static_cast<size_t>(-1);
+	size_t m_stashCount = 0;
+
 #ifdef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
 	inline CGitHash GetHEADHash() const { return m_Head; }
 #endif
@@ -225,6 +227,7 @@ private:
 	int ReadTree(const bool ignoreCase);
 	int ReadTree(CAutoRepository& repo, const bool ignoreCase);
 	int ReadTreeRecursive(git_repository& repo, const git_tree* tree, const CString& base);
+	int ReadIncomingOutgoing(git_repository* repo);
 };
 
 using SHARED_TREE_PTR = std::shared_ptr<const CGitHeadFileList>;
