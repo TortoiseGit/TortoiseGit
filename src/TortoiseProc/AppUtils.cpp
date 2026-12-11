@@ -933,38 +933,6 @@ bool CAppUtils::StartShowUnifiedDiff(HWND hWnd, const CTGitPath& url1, const CSt
 	}
 	SetFileAttributes(tempfile, FILE_ATTRIBUTE_READONLY);
 	CAppUtils::StartUnifiedDiffViewer(tempfile, rev1.IsEmpty() ? rev2 : rev1 + L':' + rev2, FALSE, bAlternateDiff);
-
-#if 0
-	CString sCmd;
-	sCmd.Format(L"%s /command:showcompare /unified",
-		static_cast<LPCWSTR>(CPathUtils::GetAppDirectory() + L"TortoiseGitProc.exe"));
-	sCmd += L" /url1:\"" + url1.GetGitPathString() + L'"';
-	if (rev1.IsValid())
-		sCmd += L" /revision1:" + rev1.ToString();
-	sCmd += L" /url2:\"" + url2.GetGitPathString() + L'"';
-	if (rev2.IsValid())
-		sCmd += L" /revision2:" + rev2.ToString();
-	if (peg.IsValid())
-		sCmd += L" /pegrevision:" + peg.ToString();
-	if (headpeg.IsValid())
-		sCmd += L" /headpegrevision:" + headpeg.ToString();
-
-	if (bAlternateDiff)
-		sCmd += L" /alternatediff";
-
-	if (bIgnoreAncestry)
-		sCmd += L" /ignoreancestry";
-
-	if (hWnd)
-	{
-		sCmd += L" /hwnd:";
-		wchar_t buf[30];
-		swprintf_s(buf, L"%p", static_cast<void*>(hWnd));
-		sCmd += buf;
-	}
-
-	return CAppUtils::LaunchApplication(sCmd, 0, false);
-#endif
 	return TRUE;
 }
 

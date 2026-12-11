@@ -362,17 +362,6 @@ void CGitLogList::ContextMenuAction(int cmd, int FirstSelect, int LastSelect, CM
 					if (const auto ret = CGitDiff::DiffCommit(GetParentHWND(), m_Path, CTGitPath(path1), r1, r2, bShiftPressed); !ret)
 						::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 				}
-
-				//user clicked on the menu item "compare with working copy"
-				//if (PromptShown())
-				//{
-				//	GitDiff diff(this, m_hWnd, true);
-				//	diff.SetAlternativeTool(!!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
-				//	diff.SetHEADPeg(m_LogRevision);
-				//	diff.ShowCompare(m_path, GitRev::REV_WC, m_path, revSelected);
-				//}
-				//else
-				//	CAppUtils::StartShowCompare(m_hWnd, m_path, GitRev::REV_WC, m_path, revSelected, GitRev(), m_LogRevision, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
 			}
 			break;
 
@@ -427,15 +416,6 @@ void CGitLogList::ContextMenuAction(int cmd, int FirstSelect, int LastSelect, CM
 				{
 					CMessageBox::Show(GetParentHWND(), IDS_PROC_NOPREVIOUSVERSION, IDS_APPNAME, MB_OK);
 				}
-				//if (PromptShown())
-				//{
-				//	GitDiff diff(this, m_hWnd, true);
-				//	diff.SetAlternativeTool(!!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
-				//	diff.SetHEADPeg(m_LogRevision);
-				//	diff.ShowCompare(CTGitPath(pathURL), revPrevious, CTGitPath(pathURL), revSelected);
-				//}
-				//else
-				//	CAppUtils::StartShowCompare(m_hWnd, CTGitPath(pathURL), revPrevious, CTGitPath(pathURL), revSelected, GitRev(), m_LogRevision, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
 			}
 			break;
 		case ID_COMPARETWOCOMMITCHANGES:
