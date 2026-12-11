@@ -526,7 +526,7 @@ int GitRevLoglist::GetRefLog(const CString& ref, std::vector<GitRevLoglist>& ref
 			continue;
 
 		CString timeStr = one.Mid(prefixPos + prefix.GetLength(), spacePos - prefixPos - prefix.GetLength());
-		rev.GetCommitterDate() = CTime(_wtoi(timeStr));
+		rev.GetCommitterDate() = CTime(_wtoi64(timeStr));
 		int action = one.Find(L"}: ", spacePos + 1);
 		if (action > 0)
 		{

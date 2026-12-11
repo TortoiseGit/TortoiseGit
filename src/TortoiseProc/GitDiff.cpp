@@ -246,7 +246,7 @@ void CGitDiff::GetSubmoduleChangeType(CGit& subgit, const CGitHash& oldhash, con
 {
 	CString cmd;
 	const int encode = CAppUtils::GetLogOutputEncode(&subgit);
-	int oldTime = 0, newTime = 0;
+	int64_t oldTime = 0, newTime = 0;
 
 	if (!oldhash.IsEmpty())
 	{
@@ -256,7 +256,7 @@ void CGitDiff::GetSubmoduleChangeType(CGit& subgit, const CGitHash& oldhash, con
 		if (oldOK)
 		{
 			int pos = cmdout.Find(L' ');
-			oldTime = _wtoi(cmdout.Left(pos));
+			oldTime = _wtoi64(cmdout.Left(pos));
 			oldsub = cmdout.Mid(pos + 1);
 		}
 		else
@@ -270,7 +270,7 @@ void CGitDiff::GetSubmoduleChangeType(CGit& subgit, const CGitHash& oldhash, con
 		if (newOK)
 		{
 			int pos = cmdout.Find(L' ');
-			newTime = _wtoi(cmdout.Left(pos));
+			newTime = _wtoi64(cmdout.Left(pos));
 			newsub = cmdout.Mid(pos + 1);
 		}
 		else
