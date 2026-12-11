@@ -200,9 +200,11 @@ public:
 
 	static int  SaveCommitUnicodeFile(const CString& filename, CString& mesage);
 	static bool MessageContainsConflictHints(HWND hWnd, const CString& message);
+#endif
 
 	static int  GetLogOutputEncode(CGit *pGit=&g_Git);
 
+#ifndef TGIT_TESTS_ONLY
 	static bool Pull(HWND hWnd, bool showPush = false, bool showStashPop = false);
 	// rebase = 1: ask user what to do, rebase = 2: run autorebase
 	static bool RebaseAfterFetch(HWND hWnd, const CString& upstream = L"", int rebase = 0, bool preserveMerges = false);

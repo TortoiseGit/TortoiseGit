@@ -2166,7 +2166,7 @@ bool CAppUtils::SendPatchMail(HWND hWnd, const CString& cmd, const CString& form
 		return true;
 	}
 }
-
+#endif
 
 int CAppUtils::GetLogOutputEncode(CGit *pGit)
 {
@@ -2178,6 +2178,7 @@ int CAppUtils::GetLogOutputEncode(CGit *pGit)
 		return CUnicodeUtils::GetCPCode(output);
 }
 
+#ifndef TGIT_TESTS_ONLY
 bool CAppUtils::MessageContainsConflictHints(HWND hWnd, const CString& message)
 {
 	bool stripComments = (CRegDWORD(L"Software\\TortoiseGit\\StripCommentedLines", FALSE) == TRUE);

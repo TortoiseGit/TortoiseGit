@@ -37,6 +37,9 @@ bool ShowCompareCommand::Execute()
 
 	if (unified)
 		return !!CAppUtils::StartShowUnifiedDiff(nullptr, cmdLinePath, rev1, CTGitPath(), rev2, bAlternativeTool);
-	else
-		return !!CGitDiff::DiffCommit(GetExplorerHWND(), cmdLinePath, rev2, rev1, bAlternativeTool);
+
+	const auto ret = CGitDiff::DiffCommit(GetExplorerHWND(), cmdLinePath, rev2, rev1, bAlternativeTool);
+	if (!ret)
+		::MessageBox(GetExplorerHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
+	return ret.has_value();
 }

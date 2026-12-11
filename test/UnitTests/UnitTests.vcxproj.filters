@@ -215,6 +215,12 @@
     <ClInclude Include="gtest_helper.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\TortoiseProc\GitDiff.h">
+      <Filter>TortoiseProc</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\TortoiseProc\GitDiffUI.h">
+      <Filter>TortoiseProc</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="stdafx.cpp">
@@ -455,6 +461,15 @@
       <Filter>TortoiseProc</Filter>
     </ClCompile>
     <ClCompile Include="GitCliOutputParserTest.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\TortoiseProc\GitDiff.cpp">
+      <Filter>TortoiseProc</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\TortoiseProc\GitDiffUI.cpp">
+      <Filter>TortoiseProc</Filter>
+    </ClCompile>
+    <ClCompile Include="GitDiffTest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

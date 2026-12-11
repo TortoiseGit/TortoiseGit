@@ -416,22 +416,26 @@ void CFileDiffDlg::DoDiff(int selIndex, bool blame)
 	auto fd1 = fd2;
 	if (m_rev2.m_CommitHash.IsEmpty() && g_Git.IsInitRepos())
 	{
-		CGitDiff::DiffNull(GetSafeHwnd(), fd2, GitRev::GetWorkingCopyRef(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+		if (const auto ret = CGitDiff::DiffNull(GetSafeHwnd(), fd2, GitRev::GetWorkingCopyRef(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
+			MessageBox(ret.error(), L"TortoiseGit", MB_ICONERROR);
 		return;
 	}
 	if (fd1->m_Action & CTGitPath::LOGACTIONS_ADDED)
 	{
-		CGitDiff::DiffNull(GetSafeHwnd(), fd1, m_rev2.m_CommitHash.ToString(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+		if (const auto ret = CGitDiff::DiffNull(GetSafeHwnd(), fd1, m_rev2.m_CommitHash.ToString(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
+			MessageBox(ret.error(), L"TortoiseGit", MB_ICONERROR);
 		return;
 	}
 	if (fd1->m_Action & CTGitPath::LOGACTIONS_DELETED)
 	{
-		CGitDiff::DiffNull(GetSafeHwnd(), fd1, m_rev1.m_CommitHash.ToString(), false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+		if (const auto ret = CGitDiff::DiffNull(GetSafeHwnd(), fd1, m_rev1.m_CommitHash.ToString(), false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
+			MessageBox( ret.error(), L"TortoiseGit", MB_ICONERROR);
 		return;
 	}
 	if (fd1->m_Action & CTGitPath::LOGACTIONS_REPLACED)
 		fd2 = new CTGitPath(fd1->GetGitOldPathString());
-	CGitDiff::Diff(GetSafeHwnd(), fd1, fd2, m_rev2.m_CommitHash.ToString(), m_rev1.m_CommitHash.ToString(), blame, FALSE, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+	if (const auto ret = CGitDiff::Diff(GetSafeHwnd(), fd1, fd2, m_rev2.m_CommitHash.ToString(), m_rev1.m_CommitHash.ToString(), blame, FALSE, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
+		MessageBox(ret.error(), L"TortoiseGit", MB_ICONERROR);
 	if (fd1 != fd2)
 		delete fd2;
 }

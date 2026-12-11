@@ -302,7 +302,10 @@ void CGitLogList::ContextMenuAction(int cmd, int FirstSelect, int LastSelect, CM
 				GitRev* r1 = m_arShownList.SafeGetAt(FirstSelect);
 				GitRev* r2 = m_arShownList.SafeGetAt(LastSelect);
 				if (m_Path.IsDirectory() || !(m_ShowMask & CGit::LOG_INFO_FOLLOW))
-					CGitDiff::DiffCommit(GetParentHWND(), m_Path, r1, r2, bShiftPressed);
+				{
+					if (const auto ret = CGitDiff::DiffCommit(GetParentHWND(), m_Path, r1, r2, bShiftPressed); !ret)
+						::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
+				}
 				else
 				{
 					CString path1 = m_Path.GetGitPathString();
@@ -326,7 +329,8 @@ void CGitLogList::ContextMenuAction(int cmd, int FirstSelect, int LastSelect, CM
 						if (file && !file->GetGitOldPathString().IsEmpty())
 							path2 = file->GetGitOldPathString();
 					}
-					CGitDiff::DiffCommit(GetParentHWND(), CTGitPath(path1), CTGitPath(path2), r1, r2, bShiftPressed);
+					if (const auto ret = CGitDiff::DiffCommit(GetParentHWND(), CTGitPath(path1), CTGitPath(path2), r1, r2, bShiftPressed); !ret)
+						::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 				}
 
 			}
@@ -338,7 +342,10 @@ void CGitLogList::ContextMenuAction(int cmd, int FirstSelect, int LastSelect, CM
 				GitRevLoglist* r2 = pSelLogEntry;
 
 				if (m_Path.IsDirectory() || !(m_ShowMask & CGit::LOG_INFO_FOLLOW))
-					CGitDiff::DiffCommit(GetParentHWND(), m_Path, r1, r2, bShiftPressed);
+				{
+					if (const auto ret = CGitDiff::DiffCommit(GetParentHWND(), m_Path, r1, r2, bShiftPressed); !ret)
+						::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
+				}
 				else
 				{
 					CString path1 = m_Path.GetGitPathString();
@@ -352,7 +359,8 @@ void CGitLogList::ContextMenuAction(int cmd, int FirstSelect, int LastSelect, CM
 						if (file && !file->GetGitOldPathString().IsEmpty())
 							path1 = file->GetGitOldPathString();
 					}
-					CGitDiff::DiffCommit(GetParentHWND(), m_Path, CTGitPath(path1), r1, r2, bShiftPressed);
+					if (const auto ret = CGitDiff::DiffCommit(GetParentHWND(), m_Path, CTGitPath(path1), r1, r2, bShiftPressed); !ret)
+						::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 				}
 
 				//user clicked on the menu item "compare with working copy"
@@ -386,7 +394,10 @@ void CGitLogList::ContextMenuAction(int cmd, int FirstSelect, int LastSelect, CM
 						cmd=1;
 
 					if (m_Path.IsDirectory() || !(m_ShowMask & CGit::LOG_INFO_FOLLOW))
-						CGitDiff::DiffCommit(GetParentHWND(), m_Path, pSelLogEntry->m_CommitHash.ToString(), pSelLogEntry->m_ParentHash[cmd - 1].ToString(), bShiftPressed);
+					{
+						if (const auto ret = CGitDiff::DiffCommit(GetParentHWND(), m_Path, pSelLogEntry->m_CommitHash.ToString(), pSelLogEntry->m_ParentHash[cmd - 1].ToString(), bShiftPressed); !ret)
+							::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
+					}
 					else
 					{
 						CString path1 = m_Path.GetGitPathString();
@@ -408,7 +419,8 @@ void CGitLogList::ContextMenuAction(int cmd, int FirstSelect, int LastSelect, CM
 						if (file && !file->GetGitOldPathString().IsEmpty())
 							path2 = file->GetGitOldPathString();
 
-						CGitDiff::DiffCommit(GetParentHWND(), CTGitPath(path1), CTGitPath(path2), pSelLogEntry->m_CommitHash.ToString(), pSelLogEntry->m_ParentHash[cmd - 1].ToString(), bShiftPressed);
+						if (const auto ret = CGitDiff::DiffCommit(GetParentHWND(), CTGitPath(path1), CTGitPath(path2), pSelLogEntry->m_CommitHash.ToString(), pSelLogEntry->m_ParentHash[cmd - 1].ToString(), bShiftPressed); !ret)
+							::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 					}
 				}
 				else

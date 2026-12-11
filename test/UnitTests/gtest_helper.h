@@ -20,6 +20,7 @@
 #pragma once
 #include <ostream>
 #include "Git.h"
+#include <expected>
 
 namespace ATL
 {
@@ -68,3 +69,43 @@ inline ::testing::AssertionResult GitRunFail(const char* /*gitExpr*/, const char
 		<< "\nStdErr: \"" << static_cast<LPCWSTR>(sstderr) << "\"";
 }
 #define EXPECT_GIT_RUN_FAIL(STATUSCODE, GITOBJ, CMD) EXPECT_PRED_FORMAT3(GitRunFail, GITOBJ, CMD, STATUSCODE)
+
+template <typename T>
+inline testing::AssertionResult ExpectedOK(const char* expectedExpr, const std::expected<T, CString>& expected)
+{
+	if (expected.has_value())
+		return ::testing::AssertionSuccess();
+
+	return testing::AssertionFailure()
+		<< "Result of: " << expectedExpr
+		<< "\nExpected: succeeded respective has_value()==true"
+		<< "\nActual: unexpected error:"
+		<< "\n  " << expected.error();
+
+}
+#define EXPECT_EXPECTED_OK(expected) EXPECT_PRED_FORMAT1(ExpectedOK, expected)
+#define ASSERT_EXPECTED_OK(expected) ASSERT_PRED_FORMAT1(ExpectedOK, expected)
+
+template <typename T>
+inline testing::AssertionResult ExpectedFail(const char* expectedExpr, const std::expected<T, CString>& expected)
+{
+	if (expected.has_value())
+	{
+		return testing::AssertionFailure()
+			<< "Result of: " << expectedExpr
+			<< "\nExpected: has_value()==false respective error() is set"
+			<< "\nActual: succeeded respective has_value()==true";
+	}
+
+	if (expected.error().IsEmpty())
+	{
+		return testing::AssertionFailure()
+			<< "Result of: " << expectedExpr
+			<< "\nExpected: has_value()==false and error() contains some error message"
+			<< "\nActual: has_value()==false, but error() is empty string";
+	}
+
+	return ::testing::AssertionSuccess();
+}
+#define EXPECT_EXPECTED_FAIL(expected) EXPECT_PRED_FORMAT1(ExpectedFail, expected)
+#define ASSERT_EXPECTED_FAIL(expected) ASSERT_PRED_FORMAT1(ExpectedFail, expected)

@@ -19,16 +19,15 @@
 
 #include "stdafx.h"
 #include "GitDiff.h"
-#include "TortoiseProc.h"
+#include "GitDiffUI.h"
 #include "AppUtils.h"
 #include "gittype.h"
+#ifndef TGIT_TESTS_ONLY
 #include "resource.h"
-#include "MessageBox.h"
-#include "FileDiffDlg.h"
-#include "SubmoduleDiffDlg.h"
+#endif
 #include "TempFile.h"
 
-int CGitDiff::SubmoduleDiffNull(HWND hWnd, const CTGitPath* pPath, const CGitHash& hash)
+std::expected<bool, CString> CGitDiff::SubmoduleDiffNull(HWND hWnd, const CTGitPath* pPath, const CGitHash& hash, IGitDiffUI& ui)
 {
 	CString newsub;
 	CGitHash newhash;
@@ -43,16 +42,12 @@ int CGitDiff::SubmoduleDiffNull(HWND hWnd, const CTGitPath* pPath, const CGitHas
 	}
 	catch (illegal_git_parameter& e)
 	{
-		MessageBox(hWnd, e.cause(), L"TortoiseGit", MB_OK | MB_ICONERROR);
-		return -1;
+		return std::unexpected(e.cause());
 	}
 
 	CString output, err;
 	if (g_Git.Run(cmd, &output, &err, CP_UTF8))
-	{
-		CMessageBox::Show(hWnd, output + L'\n' + err, L"TortoiseGit", MB_OK | MB_ICONERROR);
-		return -1;
-	}
+		return std::unexpected(output + L'\n' + err);
 
 	int start = output.Find(L' ');
 	if(start>0)
@@ -78,35 +73,28 @@ int CGitDiff::SubmoduleDiffNull(HWND hWnd, const CTGitPath* pPath, const CGitHas
 			dirty = !dirtyList.IsEmpty();
 		}
 
-		CSubmoduleDiffDlg submoduleDiffDlg(GetParentCWnd(hWnd));
 		if (pPath->m_Action & CTGitPath::LOGACTIONS_DELETED)
-			submoduleDiffDlg.SetDiff(pPath->GetWinPathString(), false, newhash, newsub, toOK, CGitHash(), L"", false, dirty, ChangeType::DeleteSubmodule);
-		else
-			submoduleDiffDlg.SetDiff(pPath->GetWinPathString(), false, CGitHash(), L"", true, newhash, newsub, toOK, dirty, ChangeType::NewSubmodule);
-		submoduleDiffDlg.DoModal();
-		if (submoduleDiffDlg.IsRefresh())
-			return 1;
-
-		return 0;
+			return ui.ShowSubmoduleDiff(hWnd, { pPath->GetWinPathString(), false, newhash, newsub, toOK, CGitHash(), L"", false, dirty, ChangeType::DeleteSubmodule });
+		return ui.ShowSubmoduleDiff(hWnd, { pPath->GetWinPathString(), false, CGitHash(), L"", true, newhash, newsub, toOK, dirty, ChangeType::NewSubmodule });
 	}
 
 	if (!hash.IsEmpty())
-		CMessageBox::Show(hWnd, L"ls-tree output format error", L"TortoiseGit", MB_OK | MB_ICONERROR);
-	else
-		CMessageBox::Show(hWnd, L"ls-files output format error", L"TortoiseGit", MB_OK | MB_ICONERROR);
-	return -1;
+		return std::unexpected(L"ls-tree output format error");
+	return std::unexpected(L"ls-files output format error");
 }
 
-int CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, bool bIsAdd, int jumpToLine, bool bAlternative)
+std::expected<void, CString> CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, bool bIsAdd, int jumpToLine, bool bAlternative)
+{
+	return DiffNull(hWnd, pPath, rev1, bIsAdd, jumpToLine, bAlternative, GetDefaultGitDiffUI());
+}
+
+std::expected<void, CString> CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, bool bIsAdd, int jumpToLine, bool bAlternative, IGitDiffUI& ui)
 {
 	CGitHash rev1Hash;
 	if (rev1 != GitRev::GetWorkingCopyRef())
 	{
 		if (g_Git.GetHash(rev1Hash, rev1 + L"^{}")) // make sure we have a HASH here, otherwise filenames might be invalid, also add ^{} in order to dereference signed tags
-		{
-			MessageBox(hWnd, g_Git.GetGitLastErr(L"Could not get hash of \"" + rev1 + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
-			return -1;
-		}
+			return std::unexpected(g_Git.GetGitLastErr(L"Could not get hash of \"" + rev1 + L"^{}\"."));
 	}
 	CString file1;
 	CString nullfile;
@@ -114,12 +102,13 @@ int CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, b
 
 	if(pPath->IsDirectory())
 	{
-		int result;
-		// refresh if result = 1
+		std::expected<bool, CString> result; // refresh if result = true
 		CTGitPath path = *pPath;
-		while ((result = SubmoduleDiffNull(hWnd, &path, rev1Hash)) == 1)
+		while ((result = SubmoduleDiffNull(hWnd, &path, rev1Hash, ui)).has_value() && result.value())
 			path.SetFromGit(pPath->GetGitPathString());
-		return result;
+		if (!result.has_value())
+			return std::unexpected(result.error());
+		return {};
 	}
 
 	if (!rev1Hash.IsEmpty())
@@ -128,9 +117,10 @@ int CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, b
 		if (g_Git.GetOneFile(rev1Hash.ToString(), *pPath, file1))
 		{
 			CString out;
+#ifndef TGIT_TESTS_ONLY
 			out.FormatMessage(IDS_STATUSLIST_CHECKOUTFILEFAILED, static_cast<LPCWSTR>(pPath->GetGitPathString()), static_cast<LPCWSTR>(rev1Hash.ToString()), static_cast<LPCWSTR>(file1));
-			CMessageBox::Show(hWnd, g_Git.GetGitLastErr(out, CGit::GIT_CMD_GETONEFILE), L"TortoiseGit", MB_OK);
-			return -1;
+#endif
+			return std::unexpected(g_Git.GetGitLastErr(out, CGit::GIT_CMD_GETONEFILE));
 		}
 		::SetFileAttributes(file1, FILE_ATTRIBUTE_READONLY);
 	}
@@ -140,26 +130,18 @@ int CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, b
 	CString tempfile = CTempFiles::Instance().GetTempFilePath(false, *pPath, rev1Hash).GetWinPathString();
 	::SetFileAttributes(tempfile, FILE_ATTRIBUTE_READONLY);
 
-	const auto flags = CAppUtils::DiffFlags().AlternativeTool(bAlternative);
 	if(bIsAdd)
-		CAppUtils::StartExtDiff(tempfile,file1,
-							pPath->GetGitPathString(),
-							pPath->GetGitPathString() + L':' + rev1Hash.ToString(g_Git.GetShortHASHLength()),
-							g_Git.CombinePath(pPath), g_Git.CombinePath(pPath),
-							CGitHash(), rev1Hash
-							, flags, jumpToLine);
+		ui.LaunchDiff({ { tempfile, pPath->GetGitPathString(), g_Git.CombinePath(pPath), CGitHash() },
+						{ file1, pPath->GetGitPathString() + L": " + rev1Hash.ToString(g_Git.GetShortHASHLength()), g_Git.CombinePath(pPath), rev1Hash },
+						bAlternative, jumpToLine });
 	else
-		CAppUtils::StartExtDiff(file1,tempfile,
-							pPath->GetGitPathString() + L':' + rev1Hash.ToString(g_Git.GetShortHASHLength()),
-							pPath->GetGitPathString(),
-							g_Git.CombinePath(pPath), g_Git.CombinePath(pPath),
-							rev1Hash, CGitHash()
-							, flags, jumpToLine);
-
-	return 0;
+		ui.LaunchDiff({ { file1, pPath->GetGitPathString() + L": " + rev1Hash.ToString(g_Git.GetShortHASHLength()), g_Git.CombinePath(pPath), rev1Hash },
+						{ tempfile, pPath->GetGitPathString(), g_Git.CombinePath(pPath), CGitHash() },
+						bAlternative, jumpToLine });
+	return {};
 }
 
-int CGitDiff::SubmoduleDiff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* /*pPath2*/, const CGitHash& rev1, const CGitHash& rev2, bool /*blame*/, bool /*unified*/)
+std::expected<bool, CString> CGitDiff::SubmoduleDiff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* /*pPath2*/, const CGitHash& rev1, const CGitHash& rev2, bool /*blame*/, bool /*unified*/, IGitDiffUI& ui)
 {
 	CGitHash oldhash;
 	CGitHash newhash;
@@ -172,8 +154,7 @@ int CGitDiff::SubmoduleDiff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* 
 	}
 	catch (illegal_git_parameter& e)
 	{
-		MessageBox(hWnd, e.cause(), L"TortoiseGit", MB_OK | MB_ICONERROR);
-		return -1;
+		return std::unexpected(e.cause());
 	}
 
 	CString cmd;
@@ -193,10 +174,7 @@ int CGitDiff::SubmoduleDiff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* 
 
 		CString output, err;
 		if (g_Git.Run(cmd, &output, &err, CP_UTF8))
-		{
-			CMessageBox::Show(hWnd, output + L'\n' + err, L"TortoiseGit", MB_OK | MB_ICONERROR);
-			return -1;
-		}
+			return std::unexpected(output + L'\n' + err);
 
 		if (output.IsEmpty())
 		{
@@ -205,40 +183,32 @@ int CGitDiff::SubmoduleDiff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* 
 			// also compare against index
 			cmd.Format(L"git.exe diff --submodule=short -- %s", static_cast<LPCWSTR>(quotedPath));
 			if (g_Git.Run(cmd, &output, &err, CP_UTF8))
-			{
-				CMessageBox::Show(hWnd, output + L'\n' + err, L"TortoiseGit", MB_OK | MB_ICONERROR);
-				return -1;
-			}
+				return std::unexpected(output + L'\n' + err);
 
 			if (output.IsEmpty())
 			{
-				CMessageBox::Show(hWnd, IDS_ERR_EMPTYDIFF, IDS_APPNAME, MB_OK | MB_ICONERROR);
-				return -1;
+				CString out;
+#ifndef TGIT_TESTS_ONLY
+				out.LoadString(IDS_ERR_EMPTYDIFF);
+#else
+				out = L"empty diff";
+#endif
+				return std::unexpected(out);
 			}
-			else if (CMessageBox::Show(hWnd, IDS_SUBMODULE_EMPTYDIFF, IDS_APPNAME, 1, IDI_QUESTION, IDS_MSGBOX_YES, IDS_MSGBOX_NO) == 1)
-			{
-				CString sCmd;
-				sCmd.Format(L"/command:subupdate /bkpath:\"%s\"", static_cast<LPCWSTR>(g_Git.m_CurrentDir));
-				CAppUtils::RunTortoiseGitProc(sCmd);
-			}
-			return -1;
+			else if (ui.ConfirmSubmoduleUpdate(hWnd))
+				ui.UpdateSubmodule(g_Git.m_CurrentDir);
+			return false;
 		}
 
 		int start =0;
 		const int oldstart = output.Find(L"-Subproject commit", start);
 		if(oldstart<0)
-		{
-			CMessageBox::Show(hWnd, L"Subproject Diff Format error", L"TortoiseGit", MB_OK | MB_ICONERROR);
-			return -1;
-		}
+			return std::unexpected(L"-Subproject Diff Format error");
 		oldhash = CGitHash::FromHexStr(output.Mid(oldstart + static_cast<int>(wcslen(L"-Subproject commit")) + 1, GIT_HASH_SIZE * 2));
 		start = 0;
 		const int newstart = output.Find(L"+Subproject commit", start);
 		if (newstart < 0)
-		{
-			CMessageBox::Show(hWnd, L"Subproject Diff Format error", L"TortoiseGit", MB_OK | MB_ICONERROR);
-			return -1;
-		}
+			return std::unexpected(L"+Subproject Diff Format error");
 		newhash = CGitHash::FromHexStr(output.Mid(newstart + static_cast<int>(wcslen(L"+Subproject commit")) + 1, GIT_HASH_SIZE * 2));
 		dirty = output.Mid(newstart + static_cast<int>(wcslen(L"+Subproject commit")) + GIT_HASH_SIZE * 2 + 1) == L"-dirty\n";
 	}
@@ -249,17 +219,10 @@ int CGitDiff::SubmoduleDiff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* 
 
 		BYTE_VECTOR bytes, errBytes;
 		if(g_Git.Run(cmd, &bytes, &errBytes))
-		{
-			CString err = errBytes;
-			CMessageBox::Show(hWnd, err, L"TortoiseGit", MB_OK | MB_ICONERROR);
-			return -1;
-		}
+			return std::unexpected(errBytes);
 
 		if (bytes.size() < strlen(":000000 000000 ") + 2 * GIT_HASH_SIZE + 1 + 2 * GIT_HASH_SIZE)
-		{
-			CMessageBox::Show(hWnd, L"git diff-tree gives invalid output", L"TortoiseGit", MB_OK | MB_ICONERROR);
-			return -1;
-		}
+			return std::unexpected(L"git diff-tree gives invalid output");
 		oldhash = CGitHash::FromHexStr(std::string_view(&bytes[strlen(":000000 000000 ")], 2 * GIT_HASH_SIZE));
 		newhash = CGitHash::FromHexStr(std::string_view(&bytes[strlen(":000000 000000 ") + 2 * GIT_HASH_SIZE + 1], 2 * GIT_HASH_SIZE));
 	}
@@ -276,13 +239,7 @@ int CGitDiff::SubmoduleDiff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* 
 	if (CTGitPath(subgit.m_CurrentDir).HasAdminDir())
 		GetSubmoduleChangeType(subgit, oldhash, newhash, oldOK, newOK, changeType, oldsub, newsub);
 
-	CSubmoduleDiffDlg submoduleDiffDlg(GetParentCWnd(hWnd));
-	submoduleDiffDlg.SetDiff(pPath->GetWinPathString(), isWorkingCopy, oldhash, oldsub, oldOK, newhash, newsub, newOK, dirty, changeType);
-	submoduleDiffDlg.DoModal();
-	if (submoduleDiffDlg.IsRefresh())
-		return 1;
-
-	return 0;
+	return ui.ShowSubmoduleDiff(hWnd, { pPath->GetWinPathString(), isWorkingCopy, oldhash, oldsub, oldOK, newhash, newsub, newOK, dirty, changeType });
 }
 
 void CGitDiff::GetSubmoduleChangeType(CGit& subgit, const CGitHash& oldhash, const CGitHash& newhash, bool& oldOK, bool& newOK, ChangeType& changeType, CString& oldsub, CString& newsub)
@@ -358,7 +315,12 @@ void CGitDiff::GetSubmoduleChangeType(CGit& subgit, const CGitHash& oldhash, con
 		changeType = ChangeType::Unknown;
 }
 
-int CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, const CString& rev1, const CString& rev2, bool /*blame*/, bool /*unified*/, int jumpToLine, bool bAlternativeTool, bool mustExist)
+std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, const CString& rev1, const CString& rev2, bool blame, bool unified, int jumpToLine, bool bAlternativeTool, bool mustExist)
+{
+	return Diff(hWnd, pPath, pPath2, rev1, rev2, blame, unified, jumpToLine, bAlternativeTool, mustExist, GetDefaultGitDiffUI());
+}
+
+std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, const CString& rev1, const CString& rev2, bool /*blame*/, bool /*unified*/, int jumpToLine, bool bAlternativeTool, bool mustExist, IGitDiffUI& ui)
 {
 	// make sure we have HASHes here, otherwise filenames might be invalid
 	CGitHash rev1Hash;
@@ -366,18 +328,12 @@ int CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, c
 	if (rev1 != GitRev::GetWorkingCopyRef())
 	{
 		if (g_Git.GetHash(rev1Hash, rev1 + L"^{}")) // add ^{} in order to dereference signed tags
-		{
-			MessageBox(hWnd, g_Git.GetGitLastErr(L"Could not get hash of \"" + rev1 + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
-			return -1;
-		}
+			return std::unexpected(g_Git.GetGitLastErr(L"Could not get hash of \"" + rev1 + L"^{}\"."));
 	}
 	if (rev2 != GitRev::GetWorkingCopyRef())
 	{
 		if (g_Git.GetHash(rev2Hash, rev2 + L"^{}")) // add ^{} in order to dereference signed tags
-		{
-			MessageBox(hWnd, g_Git.GetGitLastErr(L"Could not get hash of \"" + rev2 + L"^{}\"."), L"TortoiseGit", MB_ICONERROR);
-			return -1;
-		}
+			return std::unexpected(g_Git.GetGitLastErr(L"Could not get hash of \"" + rev2 + L"^{}\"."));
 	}
 
 	CString file1;
@@ -386,16 +342,17 @@ int CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, c
 
 	if(pPath->IsDirectory() || pPath2->IsDirectory())
 	{
-		int result;
-		// refresh if result = 1
+		std::expected<bool, CString> result; // refresh if result = true
 		CTGitPath path = *pPath;
 		CTGitPath path2 = *pPath2;
-		while ((result = SubmoduleDiff(hWnd, &path, &path2, rev1Hash, rev2Hash)) == 1)
+		while ((result = SubmoduleDiff(hWnd, &path, &path2, rev1Hash, rev2Hash, false, false, ui)).has_value() && result.value())
 		{
 			path.SetFromGit(pPath->GetGitPathString());
 			path2.SetFromGit(pPath2->GetGitPathString());
 		}
-		return result;
+		if (!result.has_value())
+			return std::unexpected(result.error());
+		return {};
 	}
 
 	if (!rev1Hash.IsEmpty())
@@ -407,9 +364,10 @@ int CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, c
 		if (ret && !(!mustExist && ret == GIT_ENOTFOUND))
 		{
 			CString out;
+#ifndef TGIT_TESTS_ONLY
 			out.FormatMessage(IDS_STATUSLIST_CHECKOUTFILEFAILED, static_cast<LPCWSTR>(pPath->GetGitPathString()), static_cast<LPCWSTR>(rev1Hash.ToString()), static_cast<LPCWSTR>(file1));
-			CMessageBox::Show(hWnd, g_Git.GetGitLastErr(out, CGit::GIT_CMD_GETONEFILE), L"TortoiseGit", MB_OK);
-			return -1;
+#endif
+			return std::unexpected(g_Git.GetGitLastErr(out, CGit::GIT_CMD_GETONEFILE));
 		}
 		::SetFileAttributes(file1, FILE_ATTRIBUTE_READONLY);
 	}
@@ -418,7 +376,11 @@ int CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, c
 		if (PathIsRelative(pPath->GetWinPath()))
 		{
 			file1 = g_Git.CombinePath(pPath);
+#ifndef TGIT_TESTS_ONLY
 			title1.Format(IDS_DIFF_WCNAME, static_cast<LPCWSTR>(pPath->GetGitPathString()));
+#else
+			title1 = pPath->GetGitPathString() + L": Working Tree";
+#endif
 		}
 		else
 		{
@@ -427,12 +389,10 @@ int CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, c
 		}
 		if (!PathFileExists(file1))
 		{
-			CString sMsg;
-			sMsg.Format(IDS_PROC_DIFFERROR_FILENOTINWORKINGTREE, static_cast<LPCWSTR>(file1));
-			if (MessageBox(hWnd, sMsg, L"TortoiseGit", MB_ICONEXCLAMATION | MB_YESNO) != IDYES)
-				return 1;
-			if (!CCommonAppUtils::FileOpenSave(file1, nullptr, IDS_SELECTFILE, IDS_COMMONFILEFILTER, true))
-				return 1;
+			if (ui.ConfirmMissingFile(hWnd, file1))
+				return {};
+			if (!ui.SelectFile(file1))
+				return {};
 			title1 = file1;
 		}
 	}
@@ -451,9 +411,10 @@ int CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, c
 		if (ret && !(!mustExist && ret == GIT_ENOTFOUND))
 		{
 			CString out;
+#ifndef TGIT_TESTS_ONLY
 			out.FormatMessage(IDS_STATUSLIST_CHECKOUTFILEFAILED, static_cast<LPCWSTR>(pPath2->GetGitPathString()), static_cast<LPCWSTR>(rev2Hash.ToString()), static_cast<LPCWSTR>(file2));
-			CMessageBox::Show(hWnd, g_Git.GetGitLastErr(out, CGit::GIT_CMD_GETONEFILE), L"TortoiseGit", MB_OK);
-			return -1;
+#endif
+			return std::unexpected(g_Git.GetGitLastErr(out, CGit::GIT_CMD_GETONEFILE));
 		}
 		::SetFileAttributes(file2, FILE_ATTRIBUTE_READONLY);
 	}
@@ -462,7 +423,11 @@ int CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, c
 		if (PathIsRelative(pPath2->GetWinPath()))
 		{
 			file2 = g_Git.CombinePath(pPath2);
+#ifndef TGIT_TESTS_ONLY
 			title2.Format(IDS_DIFF_WCNAME, static_cast<LPCWSTR>(pPath2->GetGitPathString()));
+#else
+			title2 = pPath2->GetGitPathString() + L": Working Tree";
+#endif
 		}
 		else
 		{
@@ -471,62 +436,54 @@ int CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, c
 		}
 	}
 
-	CAppUtils::StartExtDiff(file2,file1,
-							title2,
-							title1,
-							g_Git.CombinePath(pPath2),
-							g_Git.CombinePath(pPath),
-							rev2Hash,
-							rev1Hash,
-							CAppUtils::DiffFlags().AlternativeTool(bAlternativeTool), jumpToLine);
-
-	return 0;
+	ui.LaunchDiff({ { file2, title2, g_Git.CombinePath(pPath2), rev2Hash },
+				{ file1, title1, g_Git.CombinePath(pPath), rev1Hash },
+				bAlternativeTool, jumpToLine });
+	return {};
 }
 
-int CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path, const GitRev* r1, const GitRev* r2, bool bAlternative)
+std::expected<void, CString> CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path, const GitRev* r1, const GitRev* r2, bool bAlternative)
 {
 	return DiffCommit(hWnd, path, path, r1, r2, bAlternative);
 }
 
-int CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path1, const CTGitPath& path2, const GitRev* r1, const GitRev* r2, bool bAlternative)
+std::expected<void, CString> CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path1, const CTGitPath& path2, const GitRev* r1, const GitRev* r2, bool bAlternative)
+{
+	return DiffCommit(hWnd, path1, path2, r1, r2, bAlternative, GetDefaultGitDiffUI());
+}
+
+std::expected<void, CString> CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path1, const CTGitPath& path2, const GitRev* r1, const GitRev* r2, bool bAlternative, IGitDiffUI& ui)
+{
+	if (path1.GetWinPathString().IsEmpty())
+		ui.ShowCommitDiff(hWnd, nullptr, *r2, *r1);
+	else if (path1.IsDirectory())
+		ui.ShowCommitDiff(hWnd, &path1, *r2, *r1);
+	else
+		return Diff(hWnd, &path1, &path2, r1->m_CommitHash.ToString(), r2->m_CommitHash.ToString(), false, false, 0, bAlternative, true, ui);
+	return {};
+}
+
+std::expected<void, CString> CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path, const CString& r1, const CString& r2, bool bAlternative)
+{
+	return DiffCommit(hWnd, path, path, r1, r2, bAlternative, GetDefaultGitDiffUI());
+}
+
+std::expected<void, CString> CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path1, const CTGitPath& path2, const CString& r1, const CString& r2, bool bAlternative)
+{
+	return DiffCommit(hWnd, path1, path2, r1, r2, bAlternative, GetDefaultGitDiffUI());
+}
+
+std::expected<void, CString> CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path1, const CTGitPath& path2, const CString& r1, const CString& r2, bool bAlternative, IGitDiffUI& ui)
 {
 	if (path1.GetWinPathString().IsEmpty())
 	{
-		CFileDiffDlg dlg(GetParentCWnd(hWnd));
-		dlg.SetDiff(nullptr, *r2, *r1);
-		dlg.DoModal();
+		ui.ShowCommitDiff(hWnd, nullptr, r2, r1);
 	}
 	else if (path1.IsDirectory())
 	{
-		CFileDiffDlg dlg(GetParentCWnd(hWnd));
-		dlg.SetDiff(&path1, *r2, *r1);
-		dlg.DoModal();
+		ui.ShowCommitDiff(hWnd, &path1, r2, r1);
 	}
 	else
-		return Diff(hWnd, &path1, &path2, r1->m_CommitHash.ToString(), r2->m_CommitHash.ToString(), false, false, 0, bAlternative);
-	return 0;
-}
-
-int CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path, const CString& r1, const CString& r2, bool bAlternative)
-{
-	return DiffCommit(hWnd, path, path, r1, r2, bAlternative);
-}
-
-int CGitDiff::DiffCommit(HWND hWnd, const CTGitPath& path1, const CTGitPath& path2, const CString& r1, const CString& r2, bool bAlternative)
-{
-	if (path1.GetWinPathString().IsEmpty())
-	{
-		CFileDiffDlg dlg(GetParentCWnd(hWnd));
-		dlg.SetDiff(nullptr, r2, r1);
-		dlg.DoModal();
-	}
-	else if (path1.IsDirectory())
-	{
-		CFileDiffDlg dlg(GetParentCWnd(hWnd));
-		dlg.SetDiff(&path1, r2, r1);
-		dlg.DoModal();
-	}
-	else
-		return Diff(hWnd, &path1, &path2, r1, r2, false, false, 0, bAlternative);
-	return 0;
+		return Diff(hWnd, &path1, &path2, r1, r2, false, false, 0, bAlternative, true, ui);
+	return {};
 }
