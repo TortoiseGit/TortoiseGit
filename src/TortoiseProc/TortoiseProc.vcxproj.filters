@@ -1061,6 +1061,9 @@
     <ClCompile Include="Commands\FirstStartWizardCommand.cpp">
       <Filter>Commands\FirstStart</Filter>
     </ClCompile>
+    <ClCompile Include="GitDiffUI.cpp">
+      <Filter>Git</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AddRemoteDlg.h">
@@ -2007,6 +2010,9 @@
     </ClInclude>
     <ClInclude Include="Commands\FirstStartWizardCommand.h">
       <Filter>Commands\FirstStart</Filter>
+    </ClInclude>
+    <ClInclude Include="GitDiffUI.h">
+      <Filter>Git</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
