@@ -493,6 +493,20 @@ int git_diff_flush(GIT_DIFF diff)
 	return 0;
 }
 
+static void calculate_diffstat(struct rev_info* p_Rev)
+{
+	struct diff_queue_struct* q = &diff_queued_diff;
+
+	diffcore_std(&p_Rev->diffopt);
+
+	memset(&p_Rev->diffstat, 0, sizeof(struct diffstat_t));
+	for (int i = 0; i < q->nr; ++i) {
+		struct diff_filepair *p = q->queue[i];
+		//if (check_pair_status(p))
+		diff_flush_stat(p, &p_Rev->diffopt, &p_Rev->diffstat);
+	}
+}
+
 int git_root_diff(GIT_DIFF diff, const GIT_HASH hash, GIT_FILE* file, int* count, int isstat)
 {
 	struct object_id oid = { 0 };
@@ -506,16 +520,7 @@ int git_root_diff(GIT_DIFF diff, const GIT_HASH hash, GIT_FILE* file, int* count
 	diff_root_tree_oid(&oid, "", &p_Rev->diffopt);
 
 	if(isstat)
-	{
-		diffcore_std(&p_Rev->diffopt);
-
-		memset(&p_Rev->diffstat, 0, sizeof(struct diffstat_t));
-		for (int i = 0; i < q->nr; ++i) {
-			struct diff_filepair *p = q->queue[i];
-			//if (check_pair_status(p))
-			diff_flush_stat(p, &p_Rev->diffopt, &p_Rev->diffstat);
-		}
-	}
+		calculate_diffstat(p_Rev);
 
 	if (file)
 		*file = q;
@@ -541,15 +546,7 @@ int git_do_diff(GIT_DIFF diff, const GIT_HASH hash1, const GIT_HASH hash2, GIT_F
 	diff_tree_oid(&oid1, &oid2, "", &p_Rev->diffopt);
 
 	if(isstat)
-	{
-		diffcore_std(&p_Rev->diffopt);
-		memset(&p_Rev->diffstat, 0, sizeof(struct diffstat_t));
-		for (int i = 0; i < q->nr; ++i) {
-			struct diff_filepair *p = q->queue[i];
-			//if (check_pair_status(p))
-			diff_flush_stat(p, &p_Rev->diffopt, &p_Rev->diffstat);
-		}
-	}
+		calculate_diffstat(p_Rev);
 	odb_close_tgit(the_repository->objects);
 	if(file)
 		*file = q;
