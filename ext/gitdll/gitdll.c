@@ -130,11 +130,19 @@ static int git_parse_commit_author(struct GIT_COMMIT_AUTHOR* author, const char*
 
 	pbuff = end +1;
 	end = strchr(pbuff, '>');
-	if (!end || end[1] != ' ' || end - pbuff >= INT_MAX)
+	if (!end || end - pbuff >= INT_MAX)
 		return -1;
 	author->Email = pbuff ;
 	author->EmailSize = (int)(end - pbuff);
 
+	// skip over additional authors
+	for (const char* pos = end; *pos && *pos != '\n'; ++pos)
+	{
+		if (*pos == '>')
+			end = pos;
+	}
+	if (end[1] != ' ')
+		return -1;
 	pbuff = end + 2;
 
 	author->Date = parse_timestamp(pbuff, &end, 10);
