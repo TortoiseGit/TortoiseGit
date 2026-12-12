@@ -289,6 +289,50 @@ TEST_P(GitRevLoglistMissingBlobs, SafeFetchFullInfo_AfterFailedDiff)
 	EXPECT_STREQ(L"copy/ansi.txt", intactRev.GetFiles(nullptr)[0].GetGitPathString());
 }
 
+TEST_P(GitRevLoglistMissingBlobs, SafeFetchFullInfo_PartialClone)
+{
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config remote.origin.promisor true");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config remote.origin.partialclonefilter blob:none");
+	DeleteLooseObject(L"961bdffbfce1bc617fb594091c3229f1cc674d76"); // ansi.txt
+
+	GitRevLoglist rev;
+	rev.m_CommitHash = CGitHash::FromHexStr(L"35c91b4ae2f77f4f21a7aba56d3c473c705d89e6");
+	EXPECT_EQ(0, rev.SafeFetchFullInfo(&g_Git));
+	EXPECT_EQ(CTGitPath::LOGACTIONS_MODIFIED, rev.GetAction(nullptr));
+	ASSERT_EQ(4, rev.GetFiles(nullptr).GetCount());
+	CTGitPathList list = rev.GetFiles(nullptr).m_files;
+	EXPECT_STREQ(L"copy/ansi.txt", list[0].GetGitPathString());
+	EXPECT_STREQ(L"-", list[0].m_StatAdd);
+	EXPECT_STREQ(L"-", list[0].m_StatDel);
+	EXPECT_EQ(CTGitPath::LOGACTIONS_MODIFIED, list[0].m_Action);
+	EXPECT_STREQ(L"copy/utf8-bom.txt", list[2].GetGitPathString());
+	EXPECT_STREQ(L"1", list[2].m_StatAdd);
+	EXPECT_STREQ(L"1", list[2].m_StatDel);
+	EXPECT_EQ(CTGitPath::LOGACTIONS_MODIFIED, list[2].m_Action);
+
+	rev.Clear();
+	rev.m_CommitHash = CGitHash::FromHexStr(L"4c5c93d2a0b368bc4570d5ec02ab03b9c4334d44"); // commit that renames the missing file
+	EXPECT_EQ(0, rev.SafeFetchFullInfo(&g_Git));
+	ASSERT_EQ(4, rev.GetFiles(nullptr).GetCount());
+	list = rev.GetFiles(nullptr).m_files;
+	EXPECT_STREQ(L"utf8-bom.txt", list[2].GetGitPathString());
+	EXPECT_STREQ(L"0", list[2].m_StatAdd);
+	EXPECT_STREQ(L"9", list[2].m_StatDel);
+	EXPECT_EQ(CTGitPath::LOGACTIONS_DELETED, list[2].m_Action);
+	EXPECT_STREQ(L"was-ansi.txt", list[3].GetGitPathString());
+	EXPECT_STREQ(L"ansi.txt", list[3].GetGitOldPathString());
+	EXPECT_STREQ(L"-", list[3].m_StatAdd);
+	EXPECT_STREQ(L"-", list[3].m_StatDel);
+	EXPECT_EQ(CTGitPath::LOGACTIONS_REPLACED, list[3].m_Action);
+
+	rev.Clear();
+	rev.m_CommitHash = CGitHash::FromHexStr(L"844309789a13614b52d5e7cbfe6350dd73d1dc72"); // root commit
+	EXPECT_EQ(0, rev.SafeFetchFullInfo(&g_Git));
+	ASSERT_EQ(1, rev.GetFiles(nullptr).GetCount());
+	EXPECT_STREQ(L"ansi.txt", rev.GetFiles(nullptr)[0].GetGitPathString());
+	EXPECT_EQ(CTGitPath::LOGACTIONS_ADDED, rev.GetFiles(nullptr)[0].m_Action);
+}
+
 static void SafeFetchFullInfo_Submodule(CGit* cGit, config testConfig)
 {
 	CTGitPathList list;

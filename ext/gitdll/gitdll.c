@@ -43,6 +43,8 @@
 #include "path.h"
 #include "notes.h"
 #include "ident.h"
+#include "oid-array.h"
+#include "promisor-remote.h"
 #include "gitdll.h"
 #pragma warning(pop)
 
@@ -109,6 +111,8 @@ int git_init(const LPWSTR* env)
 	repo_config_clear(the_repository);
 	g_prefix = setup_git_directory();
 	repo_config(the_repository, git_default_config, NULL);
+	if (the_repository->promisor_remote_config)
+		repo_promisor_remote_reinit(the_repository);
 	ref_store_release_and_clear(the_repository);
 	clear_ref_decorations();
 
@@ -494,17 +498,43 @@ int git_diff_flush(GIT_DIFF diff)
 	return 0;
 }
 
+static int is_blob_missing(const struct diff_filepair* p)
+{
+	struct oid_array missing = OID_ARRAY_INIT;
+	int ret;
+
+	if (!repo_has_promisor_remote(the_repository))
+		return 0;
+
+	diff_add_if_missing(the_repository, &missing, p->one);
+	diff_add_if_missing(the_repository, &missing, p->two);
+	ret = missing.nr > 0;
+	oid_array_clear(&missing);
+	return ret;
+}
+
+/*
+ * Doesn't read missing blobs of partial clones, because git would fetch them by starting "git fetch",
+ * and start_command() is disabled in gitdll, so that git dies. Files with missing blobs get no diffstat,
+ * and renames are only detected by equal hashes if a blob is missing.
+ */
 static void calculate_diffstat(struct rev_info* p_Rev)
 {
 	struct diff_queue_struct* q = &diff_queued_diff;
+	struct diff_options diffopt = p_Rev->diffopt;
 
-	diffcore_std(&p_Rev->diffopt);
+	for (int i = 0; i < q->nr; ++i) {
+		if (is_blob_missing(q->queue[i]))
+			diffopt.rename_score = (int)MAX_SCORE;
+	}
+	diffcore_std(&diffopt);
 
 	memset(&p_Rev->diffstat, 0, sizeof(struct diffstat_t));
 	for (int i = 0; i < q->nr; ++i) {
 		struct diff_filepair *p = q->queue[i];
 		//if (check_pair_status(p))
-		diff_flush_stat(p, &p_Rev->diffopt, &p_Rev->diffstat);
+		if (!is_blob_missing(p))
+			diff_flush_stat(p, &p_Rev->diffopt, &p_Rev->diffstat);
 	}
 }
 
