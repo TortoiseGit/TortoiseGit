@@ -490,6 +490,7 @@ int git_diff_flush(GIT_DIFF diff)
 		fclose(p_Rev->diffopt.file);
 
 	free_diffstat_info(&p_Rev->diffstat);
+	memset(&p_Rev->diffstat, 0, sizeof(struct diffstat_t));
 	return 0;
 }
 
@@ -517,6 +518,7 @@ int git_root_diff(GIT_DIFF diff, const GIT_HASH hash, GIT_FILE* file, int* count
 
 	hashcpy(oid.hash, hash, the_repository->hash_algo);
 
+	git_diff_flush(diff); // drop what a previous diff that died has left in the global queue
 	diff_root_tree_oid(&oid, "", &p_Rev->diffopt);
 
 	if(isstat)
@@ -543,6 +545,7 @@ int git_do_diff(GIT_DIFF diff, const GIT_HASH hash1, const GIT_HASH hash2, GIT_F
 	hashcpy(oid2.hash, hash2, the_repository->hash_algo);
 	oid2.algo = 0;
 
+	git_diff_flush(diff); // drop what a previous diff that died has left in the global queue
 	diff_tree_oid(&oid1, &oid2, "", &p_Rev->diffopt);
 
 	if(isstat)

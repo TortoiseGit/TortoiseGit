@@ -38,6 +38,15 @@ class GitRevLoglistCBasicGitWithSubmoduleRepoBareFixture : public CBasicGitWithS
 {
 };
 
+class GitRevLoglistMissingBlobs : public CBasicGitWithTestRepoFixture
+{
+protected:
+	void DeleteLooseObject(const CString& hash)
+	{
+		EXPECT_TRUE(DeleteFile(m_Dir.GetTempDir() + L"\\.git\\objects\\" + hash.Left(2) + L'\\' + hash.Mid(2)));
+	}
+};
+
 class GitRevLoglist2CBasicGitWithTestRepoFixture : public CBasicGitWithTestRepoFixture
 {
 };
@@ -50,6 +59,8 @@ INSTANTIATE_TEST_SUITE_P(GitRevLoglist, GitRevLoglistCBasicGitWithTestRepoFixtur
 INSTANTIATE_TEST_SUITE_P(GitRevLoglist, GitRevLoglistCBasicGitWithTestRepoBareFixture, testing::Values(LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
 INSTANTIATE_TEST_SUITE_P(GitRevLoglist, GitRevLoglistCBasicGitWithSubmoduleRepoFixture, testing::Values(LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
 INSTANTIATE_TEST_SUITE_P(GitRevLoglist, GitRevLoglistCBasicGitWithSubmoduleRepoBareFixture, testing::Values(LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
+
+INSTANTIATE_TEST_SUITE_P(GitRevLoglist, GitRevLoglistMissingBlobs, testing::Values(LIBGIT), GitBackendName);
 
 INSTANTIATE_TEST_SUITE_P(GitRevLoglist, GitRevLoglist2CBasicGitWithTestRepoFixture, testing::Values(GIT_CLI, LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
 INSTANTIATE_TEST_SUITE_P(GitRevLoglist, GitRevLoglist2CBasicGitWithTestRepoBareFixture, testing::Values(GIT_CLI, LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
@@ -261,6 +272,21 @@ TEST_P(GitRevLoglistCBasicGitWithTestRepoFixture, SafeFetchFullInfo)
 TEST_P(GitRevLoglistCBasicGitWithTestRepoBareFixture, SafeFetchFullInfo)
 {
 	SafeFetchFullInfo(&g_Git);
+}
+
+TEST_P(GitRevLoglistMissingBlobs, SafeFetchFullInfo_AfterFailedDiff)
+{
+	DeleteLooseObject(L"7ee77e691a2795dd83c0ba92e00fd6c53a205bd6"); // ascii.txt
+
+	GitRevLoglist brokenRev;
+	brokenRev.m_CommitHash = CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6");
+	EXPECT_EQ(-1, brokenRev.SafeFetchFullInfo(&g_Git));
+
+	GitRevLoglist intactRev;
+	intactRev.m_CommitHash = CGitHash::FromHexStr(L"35c91b4ae2f77f4f21a7aba56d3c473c705d89e6");
+	EXPECT_EQ(0, intactRev.SafeFetchFullInfo(&g_Git));
+	ASSERT_EQ(4, intactRev.GetFiles(nullptr).GetCount());
+	EXPECT_STREQ(L"copy/ansi.txt", intactRev.GetFiles(nullptr)[0].GetGitPathString());
 }
 
 static void SafeFetchFullInfo_Submodule(CGit* cGit, config testConfig)
