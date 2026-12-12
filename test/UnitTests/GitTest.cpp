@@ -103,7 +103,7 @@ TEST(CGit, RunLogFile)
 	CString tmpfile = tempdir.GetTempDir() + L"\\output.txt";
 	CString error;
 	CGit cgit;
-	ASSERT_EQ(0, cgit.RunLogFile(L"git --version", tmpfile, &error));
+	ASSERT_EQ(0, cgit.RunLogFile(L"git.exe --version", tmpfile, &error));
 	EXPECT_STREQ(L"", error);
 	CString fileContents;
 	EXPECT_EQ(true, CStringUtils::ReadStringFromTextFile(tmpfile, fileContents));

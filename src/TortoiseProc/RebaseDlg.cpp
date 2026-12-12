@@ -622,7 +622,7 @@ void CRebaseDlg::FetchLogList()
 			return;
 		}
 		CString mergecmd;
-		mergecmd.Format(L"git merge-base --all %s %s", static_cast<LPCWSTR>(head.ToString()), static_cast<LPCWSTR>(upstreamHash.ToString()));
+		mergecmd.Format(L"git.exe merge-base --all %s %s", static_cast<LPCWSTR>(head.ToString()), static_cast<LPCWSTR>(upstreamHash.ToString()));
 		g_Git.Run(mergecmd, [&](const std::string_view line)
 		{
 			CGitHash hash = CGitHash::FromHexStr(line);
@@ -654,7 +654,7 @@ void CRebaseDlg::FetchLogList()
 		// Drop already included commits
 		std::vector<CGitHash> nonCherryPicked;
 		CString cherryCmd;
-		cherryCmd.Format(L"git rev-list \"%s...%s\" --left-right --cherry-pick", static_cast<LPCWSTR>(refFrom), static_cast<LPCWSTR>(refTo));
+		cherryCmd.Format(L"git.exe rev-list \"%s...%s\" --left-right --cherry-pick", static_cast<LPCWSTR>(refFrom), static_cast<LPCWSTR>(refTo));
 		g_Git.Run(cherryCmd, [&](const std::string_view line)
 		{
 			if (line.size() < 1 + 2 * GIT_HASH_SIZE)
@@ -1222,7 +1222,7 @@ void CRebaseDlg::RewriteNotes()
 	}
 	pipefile.Replace(L'\\', L'/');
 	CString pipecmd;
-	pipecmd.Format(L"git notes copy --for-rewrite=rebase < %s", static_cast<LPCWSTR>(tmpfile));
+	pipecmd.Format(L"git.exe notes copy --for-rewrite=rebase < %s", static_cast<LPCWSTR>(tmpfile));
 	if (!CStringUtils::WriteStringToTextFile(pipefile, pipecmd))
 		return;
 	SCOPE_EXIT{ ::DeleteFile(pipefile); };
