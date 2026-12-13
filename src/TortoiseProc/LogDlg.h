@@ -101,6 +101,7 @@ protected:
 	CComPtr<ITaskbarList3>	m_pTaskbarList;
 
 	afx_msg LRESULT OnRefreshSelection(WPARAM wParam, LPARAM lParam);
+	afx_msg LRESULT OnDescribeDone(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnClickedInfoIcon(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnClickedCancelFilter(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnLogListLoading(WPARAM wParam, LPARAM lParam);
@@ -245,6 +246,11 @@ private:
 	bool				m_bShowOtherRefs = true;
 	bool				m_bShowGravatar = false;
 	bool				m_bShowDescribe = false;
+	struct DescribeJob;
+	void				DescribeInBackground();
+	std::shared_ptr<DescribeJob> m_describeJob;
+	CGitHash			m_describePendingHash;	// commit whose describe placeholder the message view shows
+	CHARRANGE			m_describePlaceholder{};
 	bool				m_bShowBranchRevNo = false;
 	bool				m_bNoMerges = false;
 	int					m_iCompressedGraph = 0;
