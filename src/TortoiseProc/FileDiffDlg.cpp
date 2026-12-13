@@ -726,6 +726,7 @@ void CFileDiffDlg::OnContextMenu(CWnd* pWnd, CPoint point)
 					catch (CFileException* pE)
 					{
 						pE->ReportError();
+						pE->Delete();
 					}
 				}
 			}

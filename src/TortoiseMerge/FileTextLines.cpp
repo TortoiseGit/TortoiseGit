@@ -249,6 +249,7 @@ BOOL CFileTextLines::Load(const CString& sFilePath, int /*lengthHint*/ /* = 0*/)
 	catch (CMemoryException* e)
 	{
 		e->GetErrorMessage(CStrBuf(m_sErrorString, 1000), 1000);
+		e->Delete();
 		return FALSE;
 	}
 
@@ -314,6 +315,7 @@ BOOL CFileTextLines::Load(const CString& sFilePath, int /*lengthHint*/ /* = 0*/)
 	catch (CMemoryException* e)
 	{
 		e->GetErrorMessage(CStrBuf(m_sErrorString, 1000), 1000);
+		e->Delete();
 		return FALSE;
 	}
 
