@@ -2059,8 +2059,9 @@ void CCommitDlg::ScanFile(std::map<CString, int>& autolist, const CString& sFile
 	{
 		fileBuffer = std::unique_ptr<BYTE[]>(new BYTE[fileSize.LowPart]); // prevent default initialization
 	}
-	catch (CMemoryException*)
+	catch (CMemoryException* pE)
 	{
+		pE->Delete();
 		return;
 	}
 	DWORD readbytes;
@@ -2101,8 +2102,9 @@ void CCommitDlg::ScanFile(std::map<CString, int>& autolist, const CString& sFile
 		if (!pFilter->Decode(std::move(fileBuffer), readbytes))
 			return;
 	}
-	catch (CMemoryException*)
+	catch (CMemoryException* pE)
 	{
+		pE->Delete();
 		return;
 	}
 

@@ -80,8 +80,9 @@ int CSendMailPatch::SendAsCombinedMail(const CTGitPathList &list, CGitProgressLi
 			{
 				CGit::StringAppend(body, std::string_view(patch.m_Body, patch.m_Body.GetLength()));
 			}
-			catch (CMemoryException *)
+			catch (CMemoryException* pE)
 			{
+				pE->Delete();
 				instance->ReportError(L"Out of memory. Could not parse " + list[i].GetWinPathString());
 				return -2;
 			}
