@@ -598,6 +598,7 @@ public:
 	int RefreshGitIndex();
 	int GetOneFile(const CString &Refname, const CTGitPath &path, const CString &outputfile);
 	int FetchMissingBlob(const CString& Refname, const CTGitPath& path, CString& error);
+	int GetFetchMissingBlobsCmd(const std::vector<CGitHash>& blobs, CString& cmd, CString& error);
 	CString GetPromisorRemote();
 
 	//Example: master -> refs/heads/master

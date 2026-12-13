@@ -2915,8 +2915,27 @@ int CGit::GetOneFile(const CString &Refname, const CTGitPath &path, const CStrin
 }
 
 // Lets git.exe fetch a blob that is missing in a partial clone, because libgit2 and gitdll can't fetch.
-// The command is the one git runs itself for missing objects, with progress output for the UI.
 int CGit::FetchMissingBlob(const CString& Refname, const CTGitPath& path, CString& error)
+{
+	CString cmd, blob;
+	try
+	{
+		cmd.Format(L"git.exe rev-parse --verify %s:%s", static_cast<LPCWSTR>(CGit::QuoteParameter(Refname)), static_cast<LPCWSTR>(CGit::QuoteParameter(path.GetGitPathString())));
+	}
+	catch (illegal_git_parameter& e)
+	{
+		error = e.cause();
+		return -1;
+	}
+	if (Run(cmd, &blob, &error, CP_UTF8) || GetFetchMissingBlobsCmd({ CGitHash::FromHexStr(blob.Trim()) }, cmd, error))
+		return -1;
+	if (g_FetchMissingBlobProgress)
+		return g_FetchMissingBlobProgress(cmd, error);
+	return Run(cmd, &error, CP_UTF8);
+}
+
+// Builds the command git runs itself for missing objects, with progress output for the UI
+int CGit::GetFetchMissingBlobsCmd(const std::vector<CGitHash>& blobs, CString& cmd, CString& error)
 {
 	const CString remote = GetPromisorRemote();
 	if (remote.IsEmpty())
@@ -2925,22 +2944,18 @@ int CGit::FetchMissingBlob(const CString& Refname, const CTGitPath& path, CStrin
 		return -1;
 	}
 
-	CString cmd, blob;
 	try
 	{
-		cmd.Format(L"git.exe rev-parse --verify %s:%s", static_cast<LPCWSTR>(CGit::QuoteParameter(Refname)), static_cast<LPCWSTR>(CGit::QuoteParameter(path.GetGitPathString())));
-		if (Run(cmd, &blob, &error, CP_UTF8))
-			return -1;
-		cmd.Format(L"git.exe -c fetch.negotiationAlgorithm=noop fetch --progress --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none %s %s", static_cast<LPCWSTR>(CGit::QuoteParameter(remote)), static_cast<LPCWSTR>(blob.Trim()));
+		cmd.Format(L"git.exe -c fetch.negotiationAlgorithm=noop fetch --progress --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none %s", static_cast<LPCWSTR>(CGit::QuoteParameter(remote)));
 	}
 	catch (illegal_git_parameter& e)
 	{
 		error = e.cause();
 		return -1;
 	}
-	if (g_FetchMissingBlobProgress)
-		return g_FetchMissingBlobProgress(cmd, error);
-	return Run(cmd, &error, CP_UTF8);
+	for (const auto& blob : blobs)
+		cmd += L' ' + blob.ToString();
+	return 0;
 }
 
 // Picks the remote the way git does: the one named by extensions.partialClone, else the first with remote.<name>.promisor set
