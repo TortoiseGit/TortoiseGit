@@ -184,6 +184,7 @@ static bool g_bSortLogical;
 static bool g_bSortLocalBranchesFirst;
 static bool g_bSortTagsReversed;
 static git_credential_acquire_cb g_Git2CredCallback;
+static std::function<int(const CString& cmd, CString& error)> g_FetchMissingBlobProgress;
 static git_transport_certificate_check_cb g_Git2CheckCertificateCallback;
 
 static void GetSortOptions()
@@ -2829,7 +2830,17 @@ int CGit::GetOneFile(const CString &Refname, const CTGitPath &path, const CStrin
 		}
 
 		CAutoBlob blob;
-		if (git_tree_entry_to_object(reinterpret_cast<git_object**>(blob.GetPointer()), repo, entry))
+		int ret = git_tree_entry_to_object(reinterpret_cast<git_object**>(blob.GetPointer()), repo, entry);
+		if (ret == GIT_ENOTFOUND)
+		{
+			if (CString error; FetchMissingBlob(Refname, path, error))
+			{
+				git_error_set_str(GIT_ERROR_NONE, CUnicodeUtils::GetUTF8(error));
+				return -1;
+			}
+			ret = git_tree_entry_to_object(reinterpret_cast<git_object**>(blob.GetPointer()), repo, entry);
+		}
+		if (ret)
 			return -1;
 
 		CAutoFILE file = _wfsopen(outputfile, L"wb", SH_DENYWR);
@@ -2862,6 +2873,10 @@ int CGit::GetOneFile(const CString &Refname, const CTGitPath &path, const CStrin
 			patha = CUnicodeUtils::GetUTF8(path.GetGitPathString());
 			outa = CUnicodeUtils::GetUTF8(outputfile);
 			::DeleteFile(outputfile);
+			if (const int ret = git_checkout_file(ref, patha, CStrBufA(outa)); ret != GIT_CHECKOUT_FILE_MISSING_BLOB)
+				return ret;
+			if (FetchMissingBlob(Refname, path, gitLastErr))
+				return -1;
 			return git_checkout_file(ref, patha, CStrBufA(outa));
 		}
 		catch (const char * msg)
@@ -2897,6 +2912,50 @@ int CGit::GetOneFile(const CString &Refname, const CTGitPath &path, const CStrin
 			return -3; // if revision is ok, but cat-file failed, assume file is not found in tree
 		return ret;
 	}
+}
+
+// Lets git.exe fetch a blob that is missing in a partial clone, because libgit2 and gitdll can't fetch.
+// The command is the one git runs itself for missing objects, with progress output for the UI.
+int CGit::FetchMissingBlob(const CString& Refname, const CTGitPath& path, CString& error)
+{
+	const CString remote = GetPromisorRemote();
+	if (remote.IsEmpty())
+	{
+		error = L"The file's content is missing, and the repository has no promisor remote to fetch it from.";
+		return -1;
+	}
+
+	CString cmd, blob;
+	try
+	{
+		cmd.Format(L"git.exe rev-parse --verify %s:%s", static_cast<LPCWSTR>(CGit::QuoteParameter(Refname)), static_cast<LPCWSTR>(CGit::QuoteParameter(path.GetGitPathString())));
+		if (Run(cmd, &blob, &error, CP_UTF8))
+			return -1;
+		cmd.Format(L"git.exe -c fetch.negotiationAlgorithm=noop fetch --progress --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none %s %s", static_cast<LPCWSTR>(CGit::QuoteParameter(remote)), static_cast<LPCWSTR>(blob.Trim()));
+	}
+	catch (illegal_git_parameter& e)
+	{
+		error = e.cause();
+		return -1;
+	}
+	if (g_FetchMissingBlobProgress)
+		return g_FetchMissingBlobProgress(cmd, error);
+	return Run(cmd, &error, CP_UTF8);
+}
+
+// Picks the remote the way git does: the one named by extensions.partialClone, else the first with remote.<name>.promisor set
+CString CGit::GetPromisorRemote()
+{
+	if (CString remote = GetConfigValue(L"extensions.partialclone"); !remote.IsEmpty())
+		return remote;
+	STRING_VECTOR remotes;
+	GetRemoteList(remotes);
+	for (const auto& remote : remotes)
+	{
+		if (GetConfigValueBool(L"remote." + remote + L".promisor"))
+			return remote;
+	}
+	return {};
 }
 
 void CEnvironment::clear()
@@ -3116,6 +3175,11 @@ void CGit::SetGit2CredentialCallback(void* callback)
 void CGit::SetGit2CertificateCheckCertificate(void* callback)
 {
 	g_Git2CheckCertificateCallback = static_cast<git_transport_certificate_check_cb>(callback);
+}
+
+void CGit::SetFetchMissingBlobProgress(const std::function<int(const CString& cmd, CString& error)>& callback)
+{
+	g_FetchMissingBlobProgress = callback;
 }
 
 static CString GetUnifiedDiffCmd(const CTGitPath& path, const CString& rev1, const CString& rev2, bool bMerge, bool bCombine, int diffContext, bool bNoPrefix = false)

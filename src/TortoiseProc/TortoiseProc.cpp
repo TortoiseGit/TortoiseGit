@@ -73,6 +73,7 @@ CTortoiseProcApp::CTortoiseProcApp()
 	git_libgit2_init();
 	CGit::SetGit2CredentialCallback(CAppUtils::Git2GetUserPassword);
 	CGit::SetGit2CertificateCheckCertificate(CAppUtils::Git2CertificateCheck);
+	CGit::SetFetchMissingBlobProgress(CAppUtils::FetchMissingBlobWithProgress);
 	m_bLoadUserToolbars = FALSE;
 	m_bSaveState = FALSE;
 }
