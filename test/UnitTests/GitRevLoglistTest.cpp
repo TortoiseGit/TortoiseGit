@@ -21,6 +21,7 @@
 #include "RepositoryFixtures.h"
 #include "GitRevLoglist.h"
 #include "TGitPath.h"
+#include "GitLogCache.h"
 
 class GitRevLoglistCBasicGitWithTestRepoFixture : public CBasicGitWithTestRepoFixture
 {
@@ -331,6 +332,32 @@ TEST_P(GitRevLoglistMissingBlobs, SafeFetchFullInfo_PartialClone)
 	ASSERT_EQ(1, rev.GetFiles(nullptr).GetCount());
 	EXPECT_STREQ(L"ansi.txt", rev.GetFiles(nullptr)[0].GetGitPathString());
 	EXPECT_EQ(CTGitPath::LOGACTIONS_ADDED, rev.GetFiles(nullptr)[0].m_Action);
+}
+
+TEST_P(GitRevLoglistMissingBlobs, LogCache_PartialClone)
+{
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config remote.origin.promisor true");
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config remote.origin.partialclonefilter blob:none");
+	DeleteLooseObject(L"961bdffbfce1bc617fb594091c3229f1cc674d76"); // ansi.txt
+	DeleteLooseObject(L"7ee77e691a2795dd83c0ba92e00fd6c53a205bd6"); // ascii.txt
+	const CGitHash someBlobsMissing = CGitHash::FromHexStr(L"35c91b4ae2f77f4f21a7aba56d3c473c705d89e6");
+	const CGitHash allBlobsMissing = CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6");
+	const CGitHash intact = CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb");
+
+	{
+		CLogCache logCache;
+		logCache.FetchCacheIndex(m_Dir.GetTempDir());
+		EXPECT_EQ(0, logCache.GetCacheData(someBlobsMissing)->CheckAndDiff());
+		EXPECT_EQ(0, logCache.GetCacheData(allBlobsMissing)->CheckAndDiff());
+		EXPECT_EQ(0, logCache.GetCacheData(intact)->CheckAndDiff());
+		EXPECT_EQ(0, logCache.SaveCache());
+	}
+
+	CLogCache logCache;
+	EXPECT_EQ(0, logCache.FetchCacheIndex(m_Dir.GetTempDir()));
+	EXPECT_EQ(0U, logCache.GetOffset(someBlobsMissing));
+	EXPECT_EQ(0U, logCache.GetOffset(allBlobsMissing));
+	EXPECT_NE(0U, logCache.GetOffset(intact));
 }
 
 static void SafeFetchFullInfo_Submodule(CGit* cGit, config testConfig)

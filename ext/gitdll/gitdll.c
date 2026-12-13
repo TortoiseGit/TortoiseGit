@@ -623,7 +623,7 @@ int git_get_diff_file(GIT_DIFF diff, GIT_FILE file, int i, char** newname, char*
 		}
 		if( j== p_Rev->diffstat.nr)
 		{
-			*IsBin=1;
+			*IsBin = is_blob_missing(q->queue[i]) ? 2 : 1;
 			*inc=0;
 			*dec=0;
 			return 0;
@@ -636,7 +636,7 @@ int git_get_diff_file(GIT_DIFF diff, GIT_FILE file, int i, char** newname, char*
 			*dec = (int)p_Rev->diffstat.files[j]->deleted;
 	}else
 	{
-		*IsBin=1;
+		*IsBin = is_blob_missing(q->queue[i]) ? 2 : 1;
 		*inc=0;
 		*dec=0;
 	}
