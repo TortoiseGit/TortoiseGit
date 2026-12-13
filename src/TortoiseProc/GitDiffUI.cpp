@@ -80,6 +80,13 @@ public:
 		dlg.SetDiff(path, oldRev, newRev);
 		dlg.DoModal();
 	}
+	bool FetchMissingBlobsInBackground(HWND parent, const std::vector<std::pair<CGitHash, CTGitPath>>& files, std::function<std::expected<void, CString>()> retry) override
+	{
+		return CAppUtils::FetchMissingBlobsInBackground(parent, files, [parent, retry] {
+			if (const auto ret = retry(); !ret)
+				::MessageBox(parent, ret.error(), L"TortoiseGit", MB_ICONERROR);
+		});
+	}
 };
 
 IGitDiffUI& GetDefaultGitDiffUI()

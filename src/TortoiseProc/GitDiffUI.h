@@ -65,6 +65,8 @@ public:
 	virtual bool ShowSubmoduleDiff(HWND parent, const SubmoduleDiffRequest& request) = 0;
 	virtual void ShowCommitDiff(HWND parent, const CTGitPath* path, const GitRev& oldRev, const GitRev& newRev) = 0;
 	virtual void ShowCommitDiff(HWND parent, const CTGitPath* path, const CString& oldRev, const CString& newRev) = 0;
+	// True if blobs of files are missing in a partial clone and a fetch was started; it runs retry when done and shows its error
+	virtual bool FetchMissingBlobsInBackground(HWND parent, const std::vector<std::pair<CGitHash, CTGitPath>>& files, std::function<std::expected<void, CString>()> retry) = 0;
 };
 
 IGitDiffUI& GetDefaultGitDiffUI();
