@@ -170,6 +170,7 @@ typedef struct GIT_OBJECT_OID GIT_OBJECT_OIDi;
 typedef int each_reflog_ent_fn(const char* refname, GIT_OBJECT_OIDi* old_oid, GIT_OBJECT_OIDi* new_oid, const char* committer, unsigned long long timestamp, int tz, const char* msg, void* cb_data);
 GITDLL_API int git_for_each_reflog_ent(const char *ref, each_reflog_ent_fn fn, void *cb_data);
 
+#define GIT_CHECKOUT_FILE_MISSING_BLOB 1
 GITDLL_API int git_checkout_file(const char* ref, const char* path, char* outputpath);
 
 GITDLL_API int git_get_config(const char *key, char *buffer, int size);

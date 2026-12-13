@@ -162,6 +162,7 @@ using CAutoNote					= CSmartLibgit2Ref<git_note,				git_note_free>;
 using CAutoSignature			= CSmartLibgit2Ref<git_signature,			git_signature_free>;
 using CAutoMailmap				= CSmartLibgit2Ref<git_mailmap,				git_mailmap_free>;
 using CAutoWorktree				= CSmartLibgit2Ref<git_worktree,			git_worktree_free>;
+using CAutoOdb					= CSmartLibgit2Ref<git_odb,					git_odb_free>;
 
 class CAutoRepository : protected CSmartLibgit2Ref<git_repository, git_repository_free>
 {

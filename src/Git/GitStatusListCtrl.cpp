@@ -4524,8 +4524,18 @@ void CGitStatusListCtrl::FilesExport()
 	if (browseFolder.Show(GetParentHWND(), exportDir) != CBrowseFolder::OK)
 		return;
 
+	std::vector<std::pair<CGitHash, CTGitPath>> files;
 	POSITION pos = GetFirstSelectedItemPosition();
 	int index;
+	while ((index = GetNextSelectedItem(pos)) >= 0)
+		files.emplace_back(m_CurrentVersion, *GetListEntry(index));
+	if (CString error; g_Git.FetchMissingBlobs(files, error))
+	{
+		CMessageBox::Show(GetParentHWND(), error, L"TortoiseGit", MB_OK | MB_ICONERROR);
+		return;
+	}
+
+	pos = GetFirstSelectedItemPosition();
 	while ((index = GetNextSelectedItem(pos)) >= 0)
 	{
 		auto fd = GetListEntry(index);

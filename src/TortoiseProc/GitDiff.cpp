@@ -355,6 +355,13 @@ std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, c
 		return {};
 	}
 
+	CTGitPath fileName = *pPath2;
+	if (pPath2->m_Action & CTGitPath::LOGACTIONS_REPLACED)
+		fileName = CTGitPath(pPath2->GetGitOldPathString());
+
+	if (CString error; g_Git.FetchMissingBlobs({ { rev1Hash, *pPath }, { rev2Hash, fileName } }, error))
+		return std::unexpected(error);
+
 	if (!rev1Hash.IsEmpty())
 	{
 		// use original file extension, an external diff tool might need it
@@ -401,10 +408,6 @@ std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, c
 	CString title2;
 	if (!rev2Hash.IsEmpty())
 	{
-		CTGitPath fileName = *pPath2;
-		if (pPath2->m_Action & CTGitPath::LOGACTIONS_REPLACED)
-			fileName = CTGitPath(pPath2->GetGitOldPathString());
-
 		file2 = CTempFiles::Instance().GetTempFilePath(false, fileName, rev2Hash).GetWinPathString();
 		title2 = fileName.GetGitPathString() + L": " + rev2Hash.ToString(g_Git.GetShortHASHLength());
 		const auto ret = g_Git.GetOneFile(rev2Hash.ToString(), fileName, file2);

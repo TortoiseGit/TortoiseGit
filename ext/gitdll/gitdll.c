@@ -770,6 +770,10 @@ int git_checkout_file(const char* ref, const char* path, char* outputpath)
 	ret = read_tree(the_repository, root, &pathspec, update_some, ce);
 	clear_pathspec(&pathspec);
 
+	// Reports a blob that is missing in a partial clone instead of reading it, because git would die trying to fetch it (see calculate_diffstat())
+	if (!ret && ce->ce_mode && !S_ISGITLINK(ce->ce_mode) && repo_has_promisor_remote(the_repository) && !odb_has_object(the_repository->objects, &ce->oid, 0))
+		ret = GIT_CHECKOUT_FILE_MISSING_BLOB;
+
 	if(ret)
 	{
 		odb_close_tgit(the_repository->objects);
