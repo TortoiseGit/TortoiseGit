@@ -238,6 +238,7 @@ public:
 	static int Git2CertificateCheck(git_cert *cert, int valid, const char* host, void *payload);
 
 	static int FetchMissingBlobWithProgress(const CString& cmd, CString& error);
+	static bool FetchMissingBlobsInBackground(HWND hWnd, const std::vector<std::pair<CGitHash, CTGitPath>>& files, std::function<void()> onFetched);
 
 	static bool DeleteRef(CWnd* parent, const CString& ref);
 

@@ -83,12 +83,12 @@ std::expected<bool, CString> CGitDiff::SubmoduleDiffNull(HWND hWnd, const CTGitP
 	return std::unexpected(L"ls-files output format error");
 }
 
-std::expected<void, CString> CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, bool bIsAdd, int jumpToLine, bool bAlternative)
+std::expected<void, CString> CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, bool bIsAdd, int jumpToLine, bool bAlternative, bool bFetchInBackground)
 {
-	return DiffNull(hWnd, pPath, rev1, bIsAdd, jumpToLine, bAlternative, GetDefaultGitDiffUI());
+	return DiffNull(hWnd, pPath, rev1, bIsAdd, jumpToLine, bAlternative, GetDefaultGitDiffUI(), bFetchInBackground);
 }
 
-std::expected<void, CString> CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, bool bIsAdd, int jumpToLine, bool bAlternative, IGitDiffUI& ui)
+std::expected<void, CString> CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPath, const CString& rev1, bool bIsAdd, int jumpToLine, bool bAlternative, IGitDiffUI& ui, bool bFetchInBackground)
 {
 	CGitHash rev1Hash;
 	if (rev1 != GitRev::GetWorkingCopyRef())
@@ -110,6 +110,9 @@ std::expected<void, CString> CGitDiff::DiffNull(HWND hWnd, const CTGitPath* pPat
 			return std::unexpected(result.error());
 		return {};
 	}
+
+	if (bFetchInBackground && ui.FetchMissingBlobsInBackground(hWnd, { { rev1Hash, *pPath } }, [=, &ui, path = *pPath] { return DiffNull(hWnd, &path, rev1, bIsAdd, jumpToLine, bAlternative, ui); }))
+		return {};
 
 	if (!rev1Hash.IsEmpty())
 	{
@@ -315,12 +318,12 @@ void CGitDiff::GetSubmoduleChangeType(CGit& subgit, const CGitHash& oldhash, con
 		changeType = ChangeType::Unknown;
 }
 
-std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, const CString& rev1, const CString& rev2, bool blame, bool unified, int jumpToLine, bool bAlternativeTool, bool mustExist)
+std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, const CString& rev1, const CString& rev2, bool blame, bool unified, int jumpToLine, bool bAlternativeTool, bool mustExist, bool bFetchInBackground)
 {
-	return Diff(hWnd, pPath, pPath2, rev1, rev2, blame, unified, jumpToLine, bAlternativeTool, mustExist, GetDefaultGitDiffUI());
+	return Diff(hWnd, pPath, pPath2, rev1, rev2, blame, unified, jumpToLine, bAlternativeTool, mustExist, GetDefaultGitDiffUI(), bFetchInBackground);
 }
 
-std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, const CString& rev1, const CString& rev2, bool /*blame*/, bool /*unified*/, int jumpToLine, bool bAlternativeTool, bool mustExist, IGitDiffUI& ui)
+std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, const CTGitPath* pPath2, const CString& rev1, const CString& rev2, bool /*blame*/, bool /*unified*/, int jumpToLine, bool bAlternativeTool, bool mustExist, IGitDiffUI& ui, bool bFetchInBackground)
 {
 	// make sure we have HASHes here, otherwise filenames might be invalid
 	CGitHash rev1Hash;
@@ -354,6 +357,13 @@ std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, c
 			return std::unexpected(result.error());
 		return {};
 	}
+
+	CTGitPath fileName = *pPath2;
+	if (pPath2->m_Action & CTGitPath::LOGACTIONS_REPLACED)
+		fileName = CTGitPath(pPath2->GetGitOldPathString());
+
+	if (bFetchInBackground && ui.FetchMissingBlobsInBackground(hWnd, { { rev1Hash, *pPath }, { rev2Hash, fileName } }, [=, &ui, path1 = *pPath, path2 = *pPath2] { return Diff(hWnd, &path1, &path2, rev1, rev2, false, false, jumpToLine, bAlternativeTool, mustExist, ui); }))
+		return {};
 
 	if (!rev1Hash.IsEmpty())
 	{
@@ -401,10 +411,6 @@ std::expected<void, CString> CGitDiff::Diff(HWND hWnd, const CTGitPath* pPath, c
 	CString title2;
 	if (!rev2Hash.IsEmpty())
 	{
-		CTGitPath fileName = *pPath2;
-		if (pPath2->m_Action & CTGitPath::LOGACTIONS_REPLACED)
-			fileName = CTGitPath(pPath2->GetGitOldPathString());
-
 		file2 = CTempFiles::Instance().GetTempFilePath(false, fileName, rev2Hash).GetWinPathString();
 		title2 = fileName.GetGitPathString() + L": " + rev2Hash.ToString(g_Git.GetShortHASHLength());
 		const auto ret = g_Git.GetOneFile(rev2Hash.ToString(), fileName, file2);

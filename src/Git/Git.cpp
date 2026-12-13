@@ -2973,6 +2973,28 @@ CString CGit::GetPromisorRemote()
 	return {};
 }
 
+// Lists the blobs of the files at the given commits that a partial clone hasn't fetched yet.
+// Files that can't be looked up are left out, so that reading them reports the error as before.
+std::vector<CGitHash> CGit::GetMissingBlobs(const std::vector<std::pair<CGitHash, CTGitPath>>& files)
+{
+	std::vector<CGitHash> blobs;
+	CAutoRepository repo(GetGitRepository());
+	CAutoOdb odb;
+	if (!repo || git_repository_odb(odb.GetPointer(), repo))
+		return blobs;
+	for (const auto& [commitHash, path] : files)
+	{
+		CAutoCommit commit;
+		CAutoTree tree;
+		CAutoTreeEntry entry;
+		if (commitHash.IsEmpty() || git_commit_lookup(commit.GetPointer(), repo, commitHash) || git_commit_tree(tree.GetPointer(), commit) || git_tree_entry_bypath(entry.GetPointer(), tree, CUnicodeUtils::GetUTF8(path.GetGitPathString())))
+			continue;
+		if (git_tree_entry_type(entry) == GIT_OBJECT_BLOB && !git_odb_exists(odb, git_tree_entry_id(entry)))
+			blobs.emplace_back(git_tree_entry_id(entry));
+	}
+	return blobs;
+}
+
 void CEnvironment::clear()
 {
 	__super::clear();

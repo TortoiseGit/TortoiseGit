@@ -2114,15 +2114,15 @@ void CGitStatusListCtrl::OnContextMenuList(CWnd * pWnd, CPoint point)
 			switch (cmd)
 			{
 			case IDGITLC_VIEWREV:
-				OpenFile(filepath, ALTERNATIVEEDITOR);
+				OpenFile(filepath, ALTERNATIVEEDITOR, m_CurrentVersion);
 				break;
 
 			case IDGITLC_OPEN:
-				OpenFile(filepath,OPEN);
+				OpenFile(filepath, OPEN, m_CurrentVersion);
 				break;
 
 			case IDGITLC_OPENWITH:
-				OpenFile(filepath,OPEN_WITH);
+				OpenFile(filepath, OPEN_WITH, m_CurrentVersion);
 				break;
 
 			case IDGITLC_LFSLOCK:
@@ -2162,7 +2162,7 @@ void CGitStatusListCtrl::OnContextMenuList(CWnd * pWnd, CPoint point)
 					if (auto reg = CRegString(L"Software\\TortoiseGit\\DiffLater", L""); m_sMarkForDiffFilename == reg)
 						reg.removeValue();
 					CTGitPath savedFile(m_sMarkForDiffFilename);
-					if (const auto ret = CGitDiff::Diff(GetParentHWND(), filepath, &savedFile, m_CurrentVersion.ToString(), m_sMarkForDiffVersion, false, false, 0, bShift); !ret)
+					if (const auto ret = CGitDiff::Diff(GetParentHWND(), filepath, &savedFile, m_CurrentVersion.ToString(), m_sMarkForDiffVersion, false, false, 0, bShift, true, true); !ret)
 						::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 				}
 				break;
@@ -2988,11 +2988,11 @@ void CGitStatusListCtrl::StartDiffTwo(int fileindex)
 
 	std::expected<void, CString> ret;
 	if (file1.m_Action & CTGitPath::LOGACTIONS_ADDED)
-		ret = CGitDiff::DiffNull(GetParentHWND(), &file1, m_Rev1.ToString(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+		ret = CGitDiff::DiffNull(GetParentHWND(), &file1, m_Rev1.ToString(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true);
 	else if (file1.m_Action & CTGitPath::LOGACTIONS_DELETED)
-		ret = CGitDiff::DiffNull(GetParentHWND(), &file1, m_Rev2.ToString(), false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+		ret = CGitDiff::DiffNull(GetParentHWND(), &file1, m_Rev2.ToString(), false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true);
 	else
-		ret = CGitDiff::Diff(GetParentHWND(), &file1, &file1, m_Rev1.ToString(), m_Rev2.ToString(), false, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+		ret = CGitDiff::Diff(GetParentHWND(), &file1, &file1, m_Rev1.ToString(), m_Rev2.ToString(), false, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true, true);
 	if (!ret)
 		::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 }
@@ -3024,7 +3024,7 @@ void CGitStatusListCtrl::StartDiffWC(int fileindex, bool parent)
 	else
 		version = m_CurrentVersion.ToString();
 
-	if (const auto ret = CGitDiff::Diff(GetParentHWND(), &file1, &file1, GitRev::GetWorkingCopyRef(), version, false, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
+	if (const auto ret = CGitDiff::Diff(GetParentHWND(), &file1, &file1, GitRev::GetWorkingCopyRef(), version, false, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true, true); !ret)
 		::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 }
 
@@ -3052,17 +3052,17 @@ void CGitStatusListCtrl::StartDiff(int fileindex)
 		std::expected<void, CString> ret;
 		if( g_Git.IsInitRepos())
 			ret = CGitDiff::DiffNull(GetParentHWND(), GetListEntry(fileindex),
-			GitRev::GetWorkingCopyRef(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+			GitRev::GetWorkingCopyRef(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true);
 		else if( file1.m_Action&CTGitPath::LOGACTIONS_ADDED )
 			ret = CGitDiff::DiffNull(GetParentHWND(), GetListEntry(fileindex),
-			m_CurrentVersion.ToString() + fromwhere, true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+			m_CurrentVersion.ToString() + fromwhere, true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true);
 		else if( file1.m_Action&CTGitPath::LOGACTIONS_DELETED )
 			ret = CGitDiff::DiffNull(GetParentHWND(), GetListEntry(fileindex),
-			L"HEAD" + fromwhere, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+			L"HEAD" + fromwhere, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true);
 		else
 			ret = CGitDiff::Diff(GetParentHWND(), &file1, &file2,
 					GitRev::GetWorkingCopyRef(),
-					L"HEAD" + fromwhere, false, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000));
+					L"HEAD" + fromwhere, false, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true, true);
 		if (!ret)
 			::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 	}
@@ -3075,7 +3075,7 @@ void CGitStatusListCtrl::StartDiff(int fileindex)
 		bool revfail = !!g_Git.GetHash(hash, fromwhere);
 		if (revfail || (file1.m_Action & file1.LOGACTIONS_ADDED))
 		{
-			if (const auto ret = CGitDiff::DiffNull(GetParentHWND(), &file1, m_CurrentVersion.ToString(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
+			if (const auto ret = CGitDiff::DiffNull(GetParentHWND(), &file1, m_CurrentVersion.ToString(), true, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true); !ret)
 				::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 		}
 		else if (file1.m_Action & file1.LOGACTIONS_DELETED)
@@ -3083,7 +3083,7 @@ void CGitStatusListCtrl::StartDiff(int fileindex)
 			if (file1.m_ParentNo > 0)
 				fromwhere.Format(L"%s^%d", static_cast<LPCWSTR>(m_CurrentVersion.ToString()), file1.m_ParentNo + 1);
 
-			if (const auto ret = CGitDiff::DiffNull(GetParentHWND(), &file1, fromwhere, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
+			if (const auto ret = CGitDiff::DiffNull(GetParentHWND(), &file1, fromwhere, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true); !ret)
 				::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 		}
 		else
@@ -3173,7 +3173,7 @@ void CGitStatusListCtrl::StartDiff(int fileindex)
 					str.Format(L"^%d", (file1.m_ParentNo & PARENT_MASK) + 1);
 				if (const auto ret = CGitDiff::Diff(GetParentHWND(), &file1,&file2,
 					m_CurrentVersion.ToString(),
-					m_CurrentVersion.ToString() + str, false, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000)); !ret)
+					m_CurrentVersion.ToString() + str, false, false, 0, !!(GetAsyncKeyState(VK_SHIFT) & 0x8000), true, true); !ret)
 						::MessageBox(GetParentHWND(), ret.error(), L"TortoiseGit", MB_ICONERROR);
 			}
 		}
@@ -4573,13 +4573,16 @@ void CGitStatusListCtrl::FileSaveAs(const CTGitPath* path)
 	}
 	else
 	{
-		if (g_Git.GetOneFile(m_CurrentVersion.ToString(), *path, filename))
-		{
-			CString out;
-			out.FormatMessage(IDS_STATUSLIST_CHECKOUTFILEFAILED, static_cast<LPCWSTR>(path->GetGitPathString()), static_cast<LPCWSTR>(m_CurrentVersion.ToString()), static_cast<LPCWSTR>(filename));
-			CMessageBox::Show(GetParentHWND(), g_Git.GetGitLastErr(out, CGit::GIT_CMD_GETONEFILE), L"TortoiseGit", MB_OK);
-			return;
-		}
+		auto save = [this, version = m_CurrentVersion, path = *path, filename] {
+			if (g_Git.GetOneFile(version.ToString(), path, filename))
+			{
+				CString out;
+				out.FormatMessage(IDS_STATUSLIST_CHECKOUTFILEFAILED, static_cast<LPCWSTR>(path.GetGitPathString()), static_cast<LPCWSTR>(version.ToString()), static_cast<LPCWSTR>(filename));
+				CMessageBox::Show(GetParentHWND(), g_Git.GetGitLastErr(out, CGit::GIT_CMD_GETONEFILE), L"TortoiseGit", MB_OK);
+			}
+		};
+		if (!CAppUtils::FetchMissingBlobsInBackground(GetParentHWND(), { { m_CurrentVersion, *path } }, save))
+			save();
 	}
 }
 
@@ -4683,18 +4686,20 @@ int CGitStatusListCtrl::RevertSelectedItemToVersion(bool parent)
 	return 0;
 }
 
-void CGitStatusListCtrl::OpenFile(const CTGitPath* filepath, int mode)
+void CGitStatusListCtrl::OpenFile(const CTGitPath* filepath, int mode, const CGitHash& version, bool bFetchInBackground)
 {
 	CString file;
-	if (m_CurrentVersion.IsEmpty())
+	if (version.IsEmpty())
 		file = g_Git.CombinePath(filepath);
 	else
 	{
-		file = CTempFiles::Instance().GetTempFilePath(false, *filepath, m_CurrentVersion).GetWinPathString();
+		if (bFetchInBackground && CAppUtils::FetchMissingBlobsInBackground(GetParentHWND(), { { version, *filepath } }, [this, path = *filepath, mode, version] { OpenFile(&path, mode, version, false); }))
+			return;
+		file = CTempFiles::Instance().GetTempFilePath(false, *filepath, version).GetWinPathString();
 		CString cmd,out;
-		if(g_Git.GetOneFile(m_CurrentVersion.ToString(), *filepath, file))
+		if (g_Git.GetOneFile(version.ToString(), *filepath, file))
 		{
-			out.FormatMessage(IDS_STATUSLIST_CHECKOUTFILEFAILED, static_cast<LPCWSTR>(filepath->GetGitPathString()), static_cast<LPCWSTR>(m_CurrentVersion.ToString()), static_cast<LPCWSTR>(file));
+			out.FormatMessage(IDS_STATUSLIST_CHECKOUTFILEFAILED, static_cast<LPCWSTR>(filepath->GetGitPathString()), static_cast<LPCWSTR>(version.ToString()), static_cast<LPCWSTR>(file));
 			CMessageBox::Show(GetParentHWND(), g_Git.GetGitLastErr(out, CGit::GIT_CMD_GETONEFILE), L"TortoiseGit", MB_OK);
 			return;
 		}

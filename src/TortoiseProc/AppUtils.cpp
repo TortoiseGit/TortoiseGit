@@ -3734,6 +3734,86 @@ int CAppUtils::FetchMissingBlobWithProgress(const CString& cmd, CString& error)
 	return static_cast<int>(progress.m_GitStatus);
 }
 
+// A progress window for fetching missing blobs that leaves its owner usable, and runs an action once the blobs have arrived.
+// It deletes itself, and Windows closes it along with its owner, which stops the fetch and drops the action.
+class CFetchMissingBlobsDlg : public CProgressDlg
+{
+public:
+	CFetchMissingBlobsDlg(CWnd* pParent, std::function<void()> onFetched)
+		: CProgressDlg(pParent)
+		, m_OnFetched(std::move(onFetched))
+	{
+		// Runs git with a CGit of its own, because stopping the fetch kills the process that m_Git->m_CurrentGitPi names, and every git call on g_Git replaces that
+		m_FetchGit.m_CurrentDir = g_Git.m_CurrentDir;
+		m_Git = &m_FetchGit;
+	}
+
+private:
+	CGit					m_FetchGit;
+	std::function<void()>	m_OnFetched;
+
+	// Reached through the Close button, which the window also presses itself after a successful fetch
+	void OnOK() override
+	{
+		const auto onFetched = std::move(m_OnFetched);
+		const bool fetched = m_GitStatus == 0;
+		DestroyWindow();
+		if (fetched)
+			onFetched();
+	}
+
+	void OnCancel() override
+	{
+		DestroyWindow();
+	}
+
+	afx_msg void OnDestroy()
+	{
+		// Stops git before the window goes away, because the thread that reads its output writes into this window
+		if (m_pThread && WaitForSingleObject(m_pThread->m_hThread, 0) == WAIT_TIMEOUT)
+		{
+			m_bAbort = true;
+			if (m_Git->m_CurrentGitPi.hProcess)
+				KillProcessTree(m_Git->m_CurrentGitPi.dwProcessId);
+			// Cancels the thread's read of the output, because processes outside the killed tree can keep the pipe open, such as MSYS programs, whose fork() leaves them without a parent
+			while (WaitForSingleObject(m_pThread->m_hThread, 50) == WAIT_TIMEOUT)
+				CancelSynchronousIo(m_pThread->m_hThread);
+		}
+		__super::OnDestroy();
+	}
+
+	void PostNcDestroy() override
+	{
+		delete this;
+	}
+
+	DECLARE_MESSAGE_MAP()
+};
+
+BEGIN_MESSAGE_MAP(CFetchMissingBlobsDlg, CProgressDlg)
+	ON_WM_DESTROY()
+END_MESSAGE_MAP()
+
+// Fetches the blobs of the given files that a partial clone lacks without blocking hWnd, and calls onFetched once they have arrived.
+// Returns false if no blob is missing, so that the caller reads the files right away.
+// The fetch ends with the top-level window of hWnd, so it's only for windows that stay open while the user works with them.
+bool CAppUtils::FetchMissingBlobsInBackground(HWND hWnd, const std::vector<std::pair<CGitHash, CTGitPath>>& files, std::function<void()> onFetched)
+{
+	CString cmd, error;
+	if (const auto blobs = g_Git.GetMissingBlobs(files); blobs.empty() || g_Git.GetFetchMissingBlobsCmd(blobs, cmd, error))
+		return false;
+
+	auto dlg = new CFetchMissingBlobsDlg(CWnd::FromHandle(hWnd), std::move(onFetched));
+	dlg->m_PreText = CString(MAKEINTRESOURCE(IDS_FETCHING_MISSING_BLOB));
+	dlg->m_GitCmd = cmd;
+	dlg->m_AutoClose = GitProgressAutoClose::AUTOCLOSE_IF_NO_ERRORS;
+	// Doesn't delete dlg if this fails, because PostNcDestroy does that once the window was created at all
+	if (!dlg->Create(IDD_GITPROGRESS, CWnd::FromHandle(hWnd)))
+		return false;
+	dlg->ShowWindow(SW_SHOW);
+	return true;
+}
+
 bool CAppUtils::ShellOpen(const CString& file, HWND hwnd /*= nullptr */)
 {
 	if (reinterpret_cast<INT_PTR>(ShellExecute(hwnd, nullptr, file, nullptr, nullptr, SW_SHOW)) > HINSTANCE_ERROR)

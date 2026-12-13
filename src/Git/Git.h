@@ -600,6 +600,7 @@ public:
 	int FetchMissingBlob(const CString& Refname, const CTGitPath& path, CString& error);
 	int GetFetchMissingBlobsCmd(const std::vector<CGitHash>& blobs, CString& cmd, CString& error);
 	CString GetPromisorRemote();
+	std::vector<CGitHash> GetMissingBlobs(const std::vector<std::pair<CGitHash, CTGitPath>>& files);
 
 	//Example: master -> refs/heads/master
 	CString GetFullRefName(const CString& shortRefName);

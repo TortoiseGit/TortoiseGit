@@ -1464,6 +1464,20 @@ TEST_P(CBasicGitWithPartialCloneFixture, GetOneFile)
 	GetOneFile_NotFound(m_Git);
 }
 
+TEST_P(CBasicGitWithPartialCloneFixture, GetMissingBlobs)
+{
+	const CGitHash commit = CGitHash::FromHexStr(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb");
+	const CGitHash blob = CGitHash::FromHexStr(L"c225b3f14869ec8b6da32d52bd15dba0b043031d"); // utf8-nobom.txt in b9ef3018
+	EXPECT_EQ(std::vector<CGitHash>{ blob }, m_Git.GetMissingBlobs({ { commit, CTGitPath(L"utf8-nobom.txt") } }));
+	EXPECT_TRUE(m_Git.GetMissingBlobs({ { commit, CTGitPath(L"does-not-exist.txt") } }).empty());
+	EXPECT_TRUE(m_Git.GetMissingBlobs({ { CGitHash(), CTGitPath(L"utf8-nobom.txt") } }).empty()); // the working tree
+
+	CString cmd, error;
+	EXPECT_EQ(0, m_Git.GetFetchMissingBlobsCmd({ blob }, cmd, error));
+	EXPECT_EQ(0, m_Git.Run(cmd, &error, CP_UTF8));
+	EXPECT_TRUE(m_Git.GetMissingBlobs({ { commit, CTGitPath(L"utf8-nobom.txt") } }).empty());
+}
+
 TEST_P(CBasicGitWithTestRepoFixture, GetOneFile)
 {
 	GetOneFile(m_Git);
