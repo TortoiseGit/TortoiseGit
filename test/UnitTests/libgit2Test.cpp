@@ -46,8 +46,11 @@ TEST(libgit2, ConfigSnaphot)
 {
 	CAutoTempDir tmpDir;
 
+	git_repository_init_options options = GIT_REPOSITORY_INIT_OPTIONS_INIT;
+	options.flags = GIT_REPOSITORY_INIT_MKPATH;
+	options.initial_head = "master";
 	CAutoRepository repo;
-	ASSERT_TRUE(git_repository_init(repo.GetPointer(), CUnicodeUtils::GetUTF8(tmpDir.GetTempDir()), false) == 0);
+	ASSERT_TRUE(git_repository_init_ext(repo.GetPointer(), CUnicodeUtils::GetUTF8(tmpDir.GetTempDir()), &options) == 0);
 	CString configFile = tmpDir.GetTempDir() + L"\\.git\\config";
 	CString text;
 	ASSERT_TRUE(CStringUtils::ReadStringFromTextFile(configFile, text));

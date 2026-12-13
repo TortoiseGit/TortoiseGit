@@ -205,7 +205,7 @@ protected:
 	virtual void SetUp() override
 	{
 		CBasicGitFixture::SetUp();
-		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q");
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q -b master");
 		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config core.autocrlf false");
 		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config user.name User");
 		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config user.email user@example.com");
@@ -218,6 +218,6 @@ protected:
 	virtual void SetUp() override
 	{
 		CBasicGitFixture::SetUp();
-		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q --bare");
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q --bare -b master");
 	}
 };
