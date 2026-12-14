@@ -2797,6 +2797,9 @@ int CGit::RefreshGitIndex()
 
 int CGit::GetOneFile(const CString &Refname, const CTGitPath &path, const CString &outputfile)
 {
+	if (path.IsEmpty())
+		return -1;
+
 	if (UsingLibGit2(GIT_CMD_GETONEFILE))
 	{
 		CAutoRepository repo(GetGitRepository());
@@ -2874,6 +2877,10 @@ int CGit::GetOneFile(const CString &Refname, const CTGitPath &path, const CStrin
 	}
 	else
 	{
+		CGitHash hash;
+		if (GetHash(hash, Refname + L"^{}"))
+			return -1;
+
 		CString cmd;
 		try
 		{
@@ -2885,7 +2892,10 @@ int CGit::GetOneFile(const CString &Refname, const CTGitPath &path, const CStrin
 			return -1;
 		}
 		gitLastErr.Empty();
-		return RunLogFile(cmd, outputfile, &gitLastErr);
+		const int ret = RunLogFile(cmd, outputfile, &gitLastErr);
+		if (ret == 128)
+			return -3; // if revision is ok, but cat-file failed, assume file is not found in tree
+		return ret;
 	}
 }
 

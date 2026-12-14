@@ -745,6 +745,14 @@ int git_checkout_file(const char* ref, const char* path, char* outputpath)
 		free(ce);
 		return ret;
 	}
+
+	if (!ce->ce_mode) // file not found in tree
+	{
+		odb_close_tgit(the_repository->objects);
+		free(ce);
+		return -3;
+	}
+
 	state.force = 1;
 	state.refresh_cache = 0;
 	state.istate = the_repository->index;

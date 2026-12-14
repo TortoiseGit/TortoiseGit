@@ -1419,10 +1419,26 @@ static void GetOneFile_utf8(CGit& m_Git)
 	::DeleteFile(tmpFile);
 }
 
+static void GetOneFile_NotFound(CGit& m_Git)
+{
+	CString tmpFile = GetTempFile();
+	ASSERT_STRNE(L"", tmpFile);
+	EXPECT_EQ(GIT_ENOTFOUND, m_Git.GetOneFile(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb", CTGitPath(L"missing.txt"), tmpFile));
+}
+
+static void GetOneFile_InvalidRef(CGit& m_Git)
+{
+	CString tmpFile = GetTempFile();
+	ASSERT_STRNE(L"", tmpFile);
+	EXPECT_EQ(-1, m_Git.GetOneFile(L"b9ef30183497cdaffffffffffffffbed7951dfeb", CTGitPath(L"utf8-nobom.txt"), tmpFile));
+}
+
 TEST_P(CBasicGitWithTestRepoFixture, GetOneFile)
 {
 	GetOneFile(m_Git);
 	GetOneFile_utf8(m_Git);
+	GetOneFile_NotFound(m_Git);
+	GetOneFile_InvalidRef(m_Git);
 
 	// clean&smudge filters are not available for GetOneFile without libigt2
 	if (GetParam() == GIT_CLI || GetParam() == LIBGIT)
