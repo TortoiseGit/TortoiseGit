@@ -201,23 +201,6 @@ HRESULT __stdcall CExplorerCommand::Invoke(IShellItemArray* psiItemArray, IBindC
 		}
 	}
 
-	std::wstring cwdFolder;
-	if (paths.empty())
-	{
-		// use the users desktop path as the CWD
-		wchar_t desktopDir[MAX_PATH] = {0};
-		SHGetSpecialFolderPath(nullptr, desktopDir, CSIDL_DESKTOPDIRECTORY, TRUE);
-		cwdFolder = desktopDir;
-	}
-	else
-	{
-		cwdFolder = paths[0];
-		if (!PathIsDirectory(cwdFolder.c_str()))
-		{
-			cwdFolder = cwdFolder.substr(0, cwdFolder.rfind('\\'));
-		}
-	}
-
 	CRegStdString regDiffLater{ L"Software\\TortoiseGitMerge\\DiffLater", L"" };
 	CShellExt::InvokeCommand(m_cmd, m_appDir, m_uuidSource,
 							 GetForegroundWindow(), m_itemStates, m_itemStatesFolder, paths,
