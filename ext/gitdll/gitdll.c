@@ -42,6 +42,7 @@
 #include "setup.h"
 #include "path.h"
 #include "notes.h"
+#include "ident.h"
 #include "gitdll.h"
 #pragma warning(pop)
 
@@ -118,30 +119,30 @@ int git_init(const LPWSTR* env)
 	return 0;
 }
 
-static int git_parse_commit_author(struct GIT_COMMIT_AUTHOR* author, const char* pbuff)
+static int git_parse_commit_ident(struct GIT_COMMIT_AUTHOR* author, const char* pbuff)
 {
-	const char* end;
+	struct ident_split ident;
+	const char* line_end = strchrnul(pbuff, '\n');
 
-	end=strchr(pbuff,'<');
-	if (!end || end - pbuff - 1 >= INT_MAX)
+	if (split_ident_line(&ident, pbuff, line_end - pbuff))
 		return -1;
-	author->Name = pbuff;
-	author->NameSize = (int)(end - pbuff - 1);
 
-	pbuff = end +1;
-	end = strchr(pbuff, '>');
-	if (!end || end[1] != ' ' || end - pbuff >= INT_MAX)
+	if (ident.name_end - ident.name_begin >= INT_MAX || ident.mail_end - ident.mail_begin >= INT_MAX)
 		return -1;
-	author->Email = pbuff ;
-	author->EmailSize = (int)(end - pbuff);
 
-	pbuff = end + 2;
+	author->Name = ident.name_begin;
+	author->NameSize = (int)(ident.name_end - ident.name_begin);
 
-	author->Date = parse_timestamp(pbuff, &end, 10);
-	if (end == pbuff || !end || *end != ' ' || end[1] != '+' && end[1] != '-' || !isdigit(end[2]) || !isdigit(end[3]) || !isdigit(end[4]) || !isdigit(end[5]))
+	author->Email = ident.mail_begin;
+	author->EmailSize = (int)(ident.mail_end - ident.mail_begin);
+
+	if (!ident.date_begin || !ident.date_end || !ident.tz_begin || !ident.tz_end)
 		return -1;
-	pbuff = end + 1;
-	author->TimeZone = strtol(pbuff, NULL, 10);
+
+	author->Date = parse_timestamp(ident.date_begin, NULL, 10);
+	author->TimeZone = strtol(ident.tz_begin, NULL, 10);
+	if (author->TimeZone >= INT_MAX || author->TimeZone <= INT_MIN)
+		author->TimeZone = 0;
 
 	return 0;
 }
@@ -167,13 +168,13 @@ int git_parse_commit(GIT_COMMIT *commit)
 	{
 		if (strncmp(pbuf, "author ", strlen("author ")) == 0)
 		{
-			ret = git_parse_commit_author(&commit->m_Author, pbuf + strlen("author "));
+			ret = git_parse_commit_ident(&commit->m_Author, pbuf + strlen("author "));
 			if(ret)
 				return -4;
 		}
 		else if (strncmp(pbuf, "committer ", strlen("committer ")) == 0)
 		{
-			ret = git_parse_commit_author(&commit->m_Committer, pbuf + strlen("committer "));
+			ret = git_parse_commit_ident(&commit->m_Committer, pbuf + strlen("committer "));
 			if(ret)
 				return -5;
 

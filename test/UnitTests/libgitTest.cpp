@@ -22,6 +22,7 @@
 #include "StringUtils.h"
 #include "gitdll.h"
 #include "gtest_helper.h"
+#include "GitRev.h"
 
 TEST(libgit, BrokenConfig)
 {
@@ -304,7 +305,6 @@ TEST(libgit, StoreUninitializedRepositoryConfig)
 	CAutoTempDir tempdir;
 	g_Git.m_CurrentDir = tempdir.GetTempDir();
 	g_Git.m_IsGitDllInited = false;
-	g_Git.m_CurrentDir = g_Git.m_CurrentDir;
 	g_Git.m_IsUseGitDLL = true;
 	g_Git.m_IsUseLibGit2 = false;
 	g_Git.m_IsUseLibGit2_mask = 0;
@@ -315,4 +315,29 @@ TEST(libgit, StoreUninitializedRepositoryConfig)
 	EXPECT_THROW(g_Git.CheckAndInitDll(), const char*);
 
 	EXPECT_THROW(git_set_config("something", "else", CONFIG_LOCAL), const char*);
+}
+
+TEST(libgit, CommitWithTwoAuthors)
+{
+	CAutoTempDir tempdir;
+	g_Git.m_CurrentDir = tempdir.GetTempDir();
+	g_Git.m_IsUseGitDLL = true;
+	g_Git.m_IsUseLibGit2 = false;
+	g_Git.m_IsUseLibGit2_mask = 0;
+	// libgit relies on CWD being set to working tree
+	ASSERT_TRUE(SetCurrentDirectory(g_Git.m_CurrentDir));
+
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe init -q");
+	g_Git.ForceReInitDll();
+
+	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(tempdir.GetTempDir() + L"\\commit.txt", L"tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\nauthor A <a@example.com>, B <b@example.com> 900799070 +0000\ncommitter C <c@example.com> 900799071 +0000\n\nSubject\n"));
+	CString hash;
+	// --literally is needed, because git refuses to write such an author line otherwise
+	ASSERT_GIT_RUN_OK(g_Git, L"git.exe hash-object -t commit -w --literally commit.txt", &hash);
+
+	GitRev rev;
+	ASSERT_EQ(0, rev.GetCommitFromHash(CGitHash::FromHexStr(hash.Trim())));
+	EXPECT_STREQ(L"A", rev.GetAuthorName());
+	EXPECT_STREQ(L"a@example.com", rev.GetAuthorEmail());
+	EXPECT_EQ(900799070, rev.GetAuthorDate().GetTime());
 }

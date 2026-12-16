@@ -9,6 +9,10 @@ Released: unreleased
  * Fixed issue #4293: TortoiseGitUDiff: add option to wrap long lines
  * Fixed issue #4287: Enable column sorting in Worktree List window
 
+== Bug Fixes ==
+ * Correctly parse Git commits with multiple authors
+   Re-use libgit's identity parsing code
+
 ﻿= Release 2.19.3 =
 Released: 2026-11-29
 
