@@ -29,8 +29,10 @@
 #include "LoadIconEx.h"
 #include "IconBitmapUtils.h"
 #include "CreateProcessHelper.h"
+#include "CmdLineParser.h"
 
 extern CString g_sGroupingUUID;
+extern CString g_sGroupingPath;
 
 bool CCommonAppUtils::LaunchApplication(const CString& sCommandLine, const LaunchApplicationFlags& flags)
 {
@@ -190,7 +192,10 @@ CString CCommonAppUtils::GetGroupingArguments()
 {
 	if (g_sGroupingUUID.IsEmpty())
 		return {};
-	return L" /groupuuid:\"" + g_sGroupingUUID + L'"';
+	CString args = L" /groupuuid:\"" + g_sGroupingUUID + L'"';
+	if (!g_sGroupingPath.IsEmpty())
+		args += L" /grouppath:" + CCmdLineParser::EscapeValue(g_sGroupingPath);
+	return args;
 }
 
 bool CCommonAppUtils::IsAdminLogin()
