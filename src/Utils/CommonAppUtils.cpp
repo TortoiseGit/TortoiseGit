@@ -180,14 +180,17 @@ bool CCommonAppUtils::RunTortoiseGitProc(const CString& sCommandLine, bool uac, 
 	sCmd.Format(L"\"%s\" %s", static_cast<LPCWSTR>(pathToExecutable), static_cast<LPCWSTR>(sCommandLine));
 	if (AfxGetMainWnd()->GetSafeHwnd() && (sCommandLine.Find(L"/hwnd:") < 0))
 		sCmd.AppendFormat(L" /hwnd:%p", static_cast<void*>(AfxGetMainWnd()->GetSafeHwnd()));
-	if (!g_sGroupingUUID.IsEmpty() && includeGroupingUUID)
-	{
-		sCmd += L" /groupuuid:\"";
-		sCmd += g_sGroupingUUID;
-		sCmd += L'"';
-	}
+	if (includeGroupingUUID)
+		sCmd += GetGroupingArguments();
 
 	return LaunchApplication(sCmd, LaunchApplicationFlags().UAC(uac));
+}
+
+CString CCommonAppUtils::GetGroupingArguments()
+{
+	if (g_sGroupingUUID.IsEmpty())
+		return {};
+	return L" /groupuuid:\"" + g_sGroupingUUID + L'"';
 }
 
 bool CCommonAppUtils::IsAdminLogin()

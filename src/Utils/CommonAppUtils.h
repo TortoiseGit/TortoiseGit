@@ -78,6 +78,12 @@ public:
 
 	static bool RunTortoiseGitProc(const CString& sCommandLine, bool uac = false, bool includeGroupingUUID = true);
 
+	/**
+	* Returns the command line arguments that make a started TortoiseGit program
+	* group its taskbar button with ours, with a leading space, or an empty string
+	*/
+	static CString GetGroupingArguments();
+
 	static bool IsAdminLogin();
 
 	static bool SetListCtrlBackgroundImage(HWND hListCtrl, UINT nID);
