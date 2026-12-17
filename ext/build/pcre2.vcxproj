@@ -61,7 +61,9 @@
     <ClCompile Include="..\pcre2\src\pcre2_compile.c" />
     <ClCompile Include="..\pcre2\src\pcre2_compile_cgroup.c" />
     <ClCompile Include="..\pcre2\src\pcre2_compile_class.c" />
-    <ClCompile Include="..\pcre2\src\pcre2_config.c" />
+    <ClCompile Include="..\pcre2\src\pcre2_config.c">
+      <DisableSpecificWarnings>4003</DisableSpecificWarnings>
+    </ClCompile>
     <ClCompile Include="..\pcre2\src\pcre2_context.c" />
     <ClCompile Include="..\pcre2\src\pcre2_convert.c" />
     <ClCompile Include="..\pcre2\src\pcre2_dfa_match.c" />
