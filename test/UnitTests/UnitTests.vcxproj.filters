@@ -113,6 +113,9 @@
     <ClInclude Include="..\..\src\Utils\DirFileEnum.h">
       <Filter>Utils</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Utils\Hash.h">
+      <Filter>Utils</Filter>
+    </ClInclude>
     <ClInclude Include="RepositoryFixtures.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -294,6 +297,12 @@
     </ClCompile>
     <ClCompile Include="..\..\src\Utils\DirFileEnum.cpp">
       <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Utils\Hash.cpp">
+      <Filter>Utils</Filter>
+    </ClCompile>
+    <ClCompile Include="HashTest.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="UnitTests.cpp">
       <Filter>Source Files</Filter>

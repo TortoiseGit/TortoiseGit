@@ -64,10 +64,11 @@ std::wstring GetHashText(const void* data, const size_t data_size, HashType hash
 
 	std::wostringstream oss;
 	oss.fill('0');
-	oss.width(2);
 
 	for (const auto& b : buffer)
 	{
+		// width() only applies to the next insertion, so it has to be set for each byte
+		oss.width(2);
 		oss << std::hex << static_cast<const int>(b);
 	}
 
