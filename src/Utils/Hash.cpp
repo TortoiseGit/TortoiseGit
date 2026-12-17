@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2020, 2025 - TortoiseGit
+// Copyright (C) 2020, 2025-2026 - TortoiseGit
 // Copyright (C) 2020 - TortoiseSVN
 
 // This program is free software; you can redistribute it and/or
@@ -64,10 +64,10 @@ std::wstring GetHashText(const void* data, const size_t data_size, HashType hash
 
 	std::wostringstream oss;
 	oss.fill('0');
-	oss.width(2);
 
 	for (const auto& b : buffer)
 	{
+		oss.width(2); // only applies to the next insertion, so it has to be set for each byte
 		oss << std::hex << static_cast<const int>(b);
 	}
 
