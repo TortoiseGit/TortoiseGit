@@ -8,6 +8,7 @@ Released: unreleased
  * Update SimpleIni to version 4.27
  * Fixed issue #4293: TortoiseGitUDiff: add option to wrap long lines
  * Fixed issue #4287: Enable column sorting in Worktree List window
+ * Update libgit2 to version 1.9.8 + cherry-picked fixes
 
 == Bug Fixes ==
  * Correctly parse Git commits with multiple authors

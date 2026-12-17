@@ -1,0 +1,65 @@
+From 4fe20959679bdecfc706bd7185457eee11132ec1 Mon Sep 17 00:00:00 2001
+From: yxshee <84263676+yxshee@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 04:49:48 +0530
+Subject: [PATCH] config: count quotes after an escaped backslash
+
+When it looks for a comment on a config line, `strip_comments`
+treats a double quote as escaped whenever the character before it is
+a backslash. A closing quote that follows an escaped backslash, as in
+`"C:\\dir\\"`, is then not seen as the end of the quoted string, and
+a `#` or `;` comment after it ends up in the value.
+
+Use the count of consecutive backslashes, which the function already
+keeps for comment characters, so that a quote is escaped only when an
+odd number of backslashes precedes it. git reads `C:\dir\` for such a
+line.
+---
+ src/libgit2/config_parse.c  |  2 +-
+ tests/libgit2/config/read.c | 21 +++++++++++++++++++++
+ 2 files changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/src/libgit2/config_parse.c b/src/libgit2/config_parse.c
+index 390fea3bfb0..095fb4d674c 100644
+--- a/src/libgit2/config_parse.c
++++ b/src/libgit2/config_parse.c
+@@ -36,7 +36,7 @@ static int strip_comments(char *line, int in_quotes)
+ 	char *ptr;
+ 
+ 	for (ptr = line; *ptr; ++ptr) {
+-		if (ptr[0] == '"' && ((ptr > line && ptr[-1] != '\\') || ptr == line))
++		if (ptr[0] == '"' && (backslash_count % 2) == 0)
+ 			quote_count++;
+ 
+ 		if ((ptr[0] == ';' || ptr[0] == '#') &&
+diff --git a/tests/libgit2/config/read.c b/tests/libgit2/config/read.c
+index 118d07717ea..f3730f5643d 100644
+--- a/tests/libgit2/config/read.c
++++ b/tests/libgit2/config/read.c
+@@ -292,6 +292,27 @@ void test_config_read__invalid_escape_sequence(void)
+ 	git_config_free(cfg);
+ }
+ 
++void test_config_read__escaped_backslash_before_closing_quote(void)
++{
++	git_config *cfg;
++
++	cl_set_cleanup(&clean_test_config, NULL);
++	cl_git_mkfile("./testconfig",
++		"[some]\n"
++		"  hash = \"C:\\\\My #1 Dir\\\\\" # a comment\n"
++		"  semicolon = \"a;b\\\\\" ; a comment\n");
++	cl_git_pass(git_config_open_ondisk(&cfg, "./testconfig"));
++
++	cl_git_pass(git_config_get_string_buf(&buf, cfg, "some.hash"));
++	cl_assert_equal_s("C:\\My #1 Dir\\", buf.ptr);
++	git_buf_dispose(&buf);
++
++	cl_git_pass(git_config_get_string_buf(&buf, cfg, "some.semicolon"));
++	cl_assert_equal_s("a;b\\", buf.ptr);
++
++	git_config_free(cfg);
++}
++
+ static int count_cfg_entries_and_compare_levels(
+ 	const git_config_entry *entry, void *payload)
+ {
