@@ -2213,9 +2213,22 @@ int libgit2_addto_map_each_ref_fn(git_reference* rawref, void* payload)
 
 	CString str = CUnicodeUtils::GetUnicode(git_reference_name(ref));
 
+	// don't bail out for symbolic remote references ("git.exe show-ref -d" also doesn't complain), cf. issue #2926
+	const int errorResult = (git_reference_is_remote(ref) && git_reference_type(ref) == GIT_REFERENCE_SYMBOLIC) ? 0 : 1;
+
+	// take the target from the reference itself, looking the reference up again by its name reads its file a second time
+	CAutoReference resolvedRef;
+	const git_oid* target = git_reference_target(ref);
+	if (!target)
+	{
+		if (git_reference_resolve(resolvedRef.GetPointer(), ref))
+			return errorResult;
+		target = git_reference_target(resolvedRef);
+	}
+
 	CAutoObject gitObject;
-	if (git_revparse_single(gitObject.GetPointer(), payloadContent->repo, git_reference_name(ref)))
-		return (git_reference_is_remote(ref) && git_reference_type(ref) == GIT_REFERENCE_SYMBOLIC) ? 0 : 1; // don't bail out for symbolic remote references ("git.exe show-ref -d" also doesn't complain), cf. issue #2926
+	if (git_object_lookup(gitObject.GetPointer(), payloadContent->repo, target, GIT_OBJECT_ANY))
+		return errorResult;
 
 	if (git_object_type(gitObject) == GIT_OBJECT_TAG)
 	{
