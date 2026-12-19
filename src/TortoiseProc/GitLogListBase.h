@@ -486,12 +486,23 @@ protected:
 	virtual void ContextMenuAction(int cmd, int FirstSelect, int LastSelect, CMenu* menu, const MAP_HASH_NAME& hashMap) = 0;
 	void ReloadHashMap()
 	{
+		if (!LoadHashMap())
+			MessageBox(g_Git.GetGitLastErr(L"Could not get all refs."), L"TortoiseGit", MB_ICONERROR);
+		ReloadRefInfo();
+	}
+	// Reads all refs, which takes seconds with thousands of loose ones.
+	// So where the loading thread gets started anyway, it calls this instead of the UI thread.
+	bool LoadHashMap(const volatile LONG* cancel = nullptr)
+	{
+		auto newHashMap = std::make_shared<MAP_HASH_NAME>();
+		const bool loaded = g_Git.GetMapHashToFriendName(*newHashMap.get(), cancel) == 0;
+		m_HashMap = newHashMap;
+		return loaded;
+	}
+	void ReloadRefInfo()
+	{
 		m_RefLabelPosMap.clear();
 		m_TrackingMap.clear();
-		auto newHashMap = std::make_shared<MAP_HASH_NAME>();
-		if (g_Git.GetMapHashToFriendName(*newHashMap.get()))
-			MessageBox(g_Git.GetGitLastErr(L"Could not get all refs."), L"TortoiseGit", MB_ICONERROR);
-		m_HashMap = newHashMap;
 
 		m_CurrentBranch=g_Git.GetCurrentBranch();
 
@@ -509,7 +520,7 @@ protected:
 		g_Git.GetSubmodulePointer(m_submoduleInfo);
 	}
 	void StartAsyncDiffThread();
-	void StartLoadingThread();
+	bool StartLoadingThread();
 public:
 	void SafeTerminateThread()
 	{

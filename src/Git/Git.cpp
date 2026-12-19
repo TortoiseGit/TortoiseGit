@@ -2204,12 +2204,15 @@ int CGit::GetRefList(STRING_VECTOR &list)
 struct map_each_ref_payload {
 	git_repository* repo = nullptr;
 	MAP_HASH_NAME* map = nullptr;
+	const volatile LONG* cancel = nullptr;
 };
 
 int libgit2_addto_map_each_ref_fn(git_reference* rawref, void* payload)
 {
 	CAutoReference ref{ std::move(rawref) };
 	auto payloadContent = static_cast<map_each_ref_payload*>(payload);
+	if (payloadContent->cancel && *payloadContent->cancel)
+		return 1;
 
 	CString str = CUnicodeUtils::GetUnicode(git_reference_name(ref));
 
@@ -2243,11 +2246,11 @@ int libgit2_addto_map_each_ref_fn(git_reference* rawref, void* payload)
 
 	return 0;
 }
-int CGit::GetMapHashToFriendName(git_repository* repo, MAP_HASH_NAME &map)
+int CGit::GetMapHashToFriendName(git_repository* repo, MAP_HASH_NAME &map, const volatile LONG* cancel /* = nullptr */)
 {
 	ATLASSERT(repo);
 
-	map_each_ref_payload payloadContent = { repo, &map };
+	map_each_ref_payload payloadContent = { repo, &map, cancel };
 
 	if (git_reference_foreach(repo, libgit2_addto_map_each_ref_fn, &payloadContent))
 		return -1;
@@ -2260,7 +2263,7 @@ int CGit::GetMapHashToFriendName(git_repository* repo, MAP_HASH_NAME &map)
 	return 0;
 }
 
-int CGit::GetMapHashToFriendName(MAP_HASH_NAME &map)
+int CGit::GetMapHashToFriendName(MAP_HASH_NAME &map, const volatile LONG* cancel /* = nullptr */)
 {
 	if (this->m_IsUseLibGit2)
 	{
@@ -2268,7 +2271,7 @@ int CGit::GetMapHashToFriendName(MAP_HASH_NAME &map)
 		if (!repo)
 			return -1;
 
-		return GetMapHashToFriendName(repo, map);
+		return GetMapHashToFriendName(repo, map, cancel);
 	}
 
 	gitLastErr.Empty();
