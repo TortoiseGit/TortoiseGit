@@ -333,6 +333,7 @@ public:
 	 */
 	static void SetGit2CredentialCallback(void* callback);
 	static void SetGit2CertificateCheckCertificate(void* callback);
+	static void SetFetchMissingBlobProgress(const std::function<int(const CString& cmd, CString& error)>& callback);
 
 	CString GetHomeDirectory() const;
 	CString GetGitLocalConfig() const;
@@ -596,6 +597,10 @@ public:
 
 	int RefreshGitIndex();
 	int GetOneFile(const CString &Refname, const CTGitPath &path, const CString &outputfile);
+	int FetchMissingBlob(const CString& Refname, const CTGitPath& path, CString& error);
+	int GetFetchMissingBlobsCmd(const std::vector<CGitHash>& blobs, CString& cmd, CString& error);
+	CString GetPromisorRemote();
+	std::vector<CGitHash> GetMissingBlobs(const std::vector<std::pair<CGitHash, CTGitPath>>& files);
 
 	//Example: master -> refs/heads/master
 	CString GetFullRefName(const CString& shortRefName);

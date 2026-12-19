@@ -51,6 +51,14 @@ public:
 	{
 		Record(p, oldRev, newRev);
 	}
+	struct FetchRequest { std::vector<std::pair<CGitHash, CTGitPath>> files; std::function<std::expected<void, CString>()> retry; };
+	std::vector<FetchRequest> fetches;
+	bool fetchStarted = false;
+	bool FetchMissingBlobsInBackground(HWND, const std::vector<std::pair<CGitHash, CTGitPath>>& files, std::function<std::expected<void, CString>()> retry) override
+	{
+		fetches.push_back({ files, retry });
+		return fetchStarted;
+	}
 
 private:
 	void Record(const CTGitPath* p, const CString& oldRev, const CString& newRev)
@@ -293,6 +301,31 @@ TEST_P(GitDiffFixture, DiffNullErrors)
 	EXPECT_EXPECTED_FAIL(CGitDiff::DiffNull(nullptr, &path, L"no-such-ref", true, 0, false, ui));
 	EXPECT_EXPECTED_FAIL(CGitDiff::DiffNull(nullptr, &missing, L"HEAD", true, 0, false, ui));
 	EXPECT_TRUE(ui.diffs.empty());
+}
+
+TEST_P(GitDiffFixture, FetchInBackgroundDefersDiff)
+{
+	CTGitPath path(L"file.txt");
+	ui.fetchStarted = true;
+	ASSERT_EXPECTED_OK(CGitDiff::Diff(nullptr, &path, &path, L"HEAD", L"HEAD~1", false, false, 0, false, true, ui, true));
+	EXPECT_TRUE(ui.diffs.empty());
+	ASSERT_EQ(1U, ui.fetches.size());
+	ASSERT_EQ(2U, ui.fetches.front().files.size());
+	EXPECT_EQ(newHash, ui.fetches.front().files[0].first);
+	EXPECT_EQ(oldHash, ui.fetches.front().files[1].first);
+	ASSERT_EXPECTED_OK(ui.fetches.front().retry());
+	EXPECT_EQ(1U, ui.fetches.size());
+	ASSERT_NO_FATAL_FAILURE(CheckDiff("old", "new", oldHash, newHash));
+}
+
+TEST_P(GitDiffFixture, FetchInBackgroundNotNeeded)
+{
+	CTGitPath path(L"file.txt");
+	ASSERT_EXPECTED_OK(CGitDiff::DiffNull(nullptr, &path, L"HEAD", true, 0, false, ui, true));
+	ASSERT_EQ(1U, ui.fetches.size());
+	ASSERT_EQ(1U, ui.fetches.front().files.size());
+	EXPECT_EQ(newHash, ui.fetches.front().files[0].first);
+	ASSERT_NO_FATAL_FAILURE(CheckDiff("", "new", CGitHash(), newHash));
 }
 
 TEST_P(GitDiffFixture, DiffCommitOverloads)
