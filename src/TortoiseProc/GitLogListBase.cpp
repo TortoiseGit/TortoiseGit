@@ -2769,8 +2769,9 @@ void CGitLogListBase::OnNMDblclkLoglist(NMHDR * /*pNMHDR*/, LRESULT *pResult)
 
 void CGitLogListBase::FetchLogAsync(void*)
 {
-	ReloadHashMap();
-	StartLoadingThread();
+	ReloadRefInfo();
+	if (!StartLoadingThread() && !LoadHashMap())
+		MessageBox(g_Git.GetGitLastErr(L"Could not get all refs."), L"TortoiseGit", MB_ICONERROR);
 }
 
 UINT CGitLogListBase::LogThreadEntry(LPVOID pVoid)
@@ -2803,6 +2804,15 @@ void CGitLogListBase::GetTimeRange(CTime &oldest, CTime &latest)
 UINT CGitLogListBase::LogThread()
 {
 	::PostMessage(this->GetParent()->m_hWnd, MSG_LOAD_PERCENTAGE, GITLOG_START, 0);
+
+	if (!LoadHashMap(&m_bExitThread) && !m_bExitThread)
+		::MessageBox(nullptr, g_Git.GetGitLastErr(L"Could not get all refs."), L"TortoiseGit", MB_ICONERROR);
+	if (m_bExitThread)
+	{
+		InterlockedExchange(&s_bThreadRunning, FALSE);
+		InterlockedExchange(&m_bNoDispUpdates, FALSE);
+		return 0;
+	}
 
 	ULONGLONG  t1,t2;
 
@@ -3124,7 +3134,7 @@ void CGitLogListBase::Refresh(BOOL IsCleanFilter)
 	ShowGraphColumn((m_ShowMask & CGit::LOG_INFO_FOLLOW) ? false : true);
 
 	//Update branch and Tag info
-	ReloadHashMap();
+	ReloadRefInfo();
 	if (m_pFindDialog)
 		m_pFindDialog->RefreshList();
 	//Assume Thread have exited
@@ -3141,7 +3151,8 @@ void CGitLogListBase::Refresh(BOOL IsCleanFilter)
 		m_AsynDiffListLock.Unlock();
 		StartAsyncDiffThread();
 
-		StartLoadingThread();
+		if (!StartLoadingThread() && !LoadHashMap())
+			MessageBox(g_Git.GetGitLastErr(L"Could not get all refs."), L"TortoiseGit", MB_ICONERROR);
 	}
 }
 
@@ -3162,10 +3173,10 @@ void CGitLogListBase::StartAsyncDiffThread()
 	m_DiffingThread->ResumeThread();
 }
 
-void CGitLogListBase::StartLoadingThread()
+bool CGitLogListBase::StartLoadingThread()
 {
 	if (InterlockedExchange(&s_bThreadRunning, TRUE) != FALSE)
-		return;
+		return false;
 	InterlockedExchange(&m_bNoDispUpdates, TRUE);
 	InterlockedExchange(&m_bExitThread, FALSE);
 	m_LoadingThread = AfxBeginThread(LogThreadEntry, this, THREAD_PRIORITY_LOWEST, 0, CREATE_SUSPENDED);
@@ -3174,10 +3185,11 @@ void CGitLogListBase::StartLoadingThread()
 		InterlockedExchange(&s_bThreadRunning, FALSE);
 		InterlockedExchange(&m_bNoDispUpdates, FALSE);
 		CMessageBox::Show(GetSafeHwnd(), IDS_ERR_THREADSTARTFAILED, IDS_APPNAME, MB_OK | MB_ICONERROR);
-		return;
+		return false;
 	}
 	m_LoadingThread->m_bAutoDelete = FALSE;
 	m_LoadingThread->ResumeThread();
+	return true;
 }
 
 bool CGitLogListBase::ShouldShowAnyFilter()

@@ -24,6 +24,8 @@
 #include "GitForWindows.h"
 #include "UnicodeUtils.h"
 #include "gitdll.h"
+#include <execution>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include "FormatMessageWrapper.h"
@@ -2204,18 +2206,34 @@ int CGit::GetRefList(STRING_VECTOR &list)
 struct map_each_ref_payload {
 	git_repository* repo = nullptr;
 	MAP_HASH_NAME* map = nullptr;
+	const volatile LONG* cancel = nullptr;
 };
 
 int libgit2_addto_map_each_ref_fn(git_reference* rawref, void* payload)
 {
 	CAutoReference ref{ std::move(rawref) };
 	auto payloadContent = static_cast<map_each_ref_payload*>(payload);
+	if (payloadContent->cancel && *payloadContent->cancel)
+		return 1;
 
 	CString str = CUnicodeUtils::GetUnicode(git_reference_name(ref));
 
+	// don't bail out for symbolic remote references ("git.exe show-ref -d" also doesn't complain), cf. issue #2926
+	const int errorResult = (git_reference_is_remote(ref) && git_reference_type(ref) == GIT_REFERENCE_SYMBOLIC) ? 0 : 1;
+
+	// take the target from the reference itself, looking the reference up again by its name reads its file a second time
+	CAutoReference resolvedRef;
+	const git_oid* target = git_reference_target(ref);
+	if (!target)
+	{
+		if (git_reference_resolve(resolvedRef.GetPointer(), ref))
+			return errorResult;
+		target = git_reference_target(resolvedRef);
+	}
+
 	CAutoObject gitObject;
-	if (git_revparse_single(gitObject.GetPointer(), payloadContent->repo, git_reference_name(ref)))
-		return (git_reference_is_remote(ref) && git_reference_type(ref) == GIT_REFERENCE_SYMBOLIC) ? 0 : 1; // don't bail out for symbolic remote references ("git.exe show-ref -d" also doesn't complain), cf. issue #2926
+	if (git_object_lookup(gitObject.GetPointer(), payloadContent->repo, target, GIT_OBJECT_ANY))
+		return errorResult;
 
 	if (git_object_type(gitObject) == GIT_OBJECT_TAG)
 	{
@@ -2230,11 +2248,40 @@ int libgit2_addto_map_each_ref_fn(git_reference* rawref, void* payload)
 
 	return 0;
 }
-int CGit::GetMapHashToFriendName(git_repository* repo, MAP_HASH_NAME &map)
+
+// Reads every loose ref file once, spread over all CPU cores, and drops what it read.
+// A virus scanner checks each file when it is first opened after it was written, which takes milliseconds,
+// and libgit2 opens the ref files one after another. Opened in parallel first, thousands of new refs take
+// a fraction of that time.
+static void ReadLooseRefsInParallel(git_repository* repo, const volatile LONG* cancel)
+{
+	std::vector<std::wstring> files;
+	std::error_code ec;
+	const std::filesystem::path refsDir{ static_cast<LPCWSTR>(CUnicodeUtils::GetUnicode(git_repository_commondir(repo)) + L"refs") };
+	for (std::filesystem::recursive_directory_iterator it{ refsDir, ec }, end; !ec && it != end; it.increment(ec))
+	{
+		if (it->is_regular_file(ec))
+			files.push_back(it->path().native());
+	}
+
+	std::for_each(std::execution::par, files.cbegin(), files.cend(), [cancel](const std::wstring& file) {
+		if (cancel && *cancel)
+			return;
+		CAutoFile handle = ::CreateFile(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		char content[64];
+		DWORD bytesRead = 0;
+		if (handle)
+			::ReadFile(handle, content, sizeof(content), &bytesRead, nullptr);
+	});
+}
+
+int CGit::GetMapHashToFriendName(git_repository* repo, MAP_HASH_NAME &map, const volatile LONG* cancel /* = nullptr */)
 {
 	ATLASSERT(repo);
 
-	map_each_ref_payload payloadContent = { repo, &map };
+	ReadLooseRefsInParallel(repo, cancel);
+
+	map_each_ref_payload payloadContent = { repo, &map, cancel };
 
 	if (git_reference_foreach(repo, libgit2_addto_map_each_ref_fn, &payloadContent))
 		return -1;
@@ -2247,7 +2294,7 @@ int CGit::GetMapHashToFriendName(git_repository* repo, MAP_HASH_NAME &map)
 	return 0;
 }
 
-int CGit::GetMapHashToFriendName(MAP_HASH_NAME &map)
+int CGit::GetMapHashToFriendName(MAP_HASH_NAME &map, const volatile LONG* cancel /* = nullptr */)
 {
 	if (this->m_IsUseLibGit2)
 	{
@@ -2255,7 +2302,7 @@ int CGit::GetMapHashToFriendName(MAP_HASH_NAME &map)
 		if (!repo)
 			return -1;
 
-		return GetMapHashToFriendName(repo, map);
+		return GetMapHashToFriendName(repo, map, cancel);
 	}
 
 	gitLastErr.Empty();
