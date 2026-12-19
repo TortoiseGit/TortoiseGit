@@ -83,6 +83,7 @@ CCrashReportTGit g_crasher(L"TortoiseGitMerge " _T(APP_X64_STRING), TGIT_VERMAJO
 #endif
 
 CString g_sGroupingUUID;
+CString g_sGroupingPath;
 CString g_sGroupingIcon;
 bool g_bGroupingRemoveIcon = false;
 
@@ -126,6 +127,7 @@ BOOL CTortoiseMergeApp::InitInstance()
 	CCmdLineParser parser(m_lpCmdLine);
 
 	g_sGroupingUUID = parser.GetVal(L"groupuuid");
+	g_sGroupingPath = parser.GetVal(L"grouppath");
 
 	if (parser.HasKey(L"?") || parser.HasKey(L"help"))
 	{

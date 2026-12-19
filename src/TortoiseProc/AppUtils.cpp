@@ -337,12 +337,7 @@ BOOL CAppUtils::StartExtMerge(bool bAlternative,
 			if (bDeleteBaseTheirsMineOnClose)
 				com += L" /deletebasetheirsmineonclose";
 		}
-		if (!g_sGroupingUUID.IsEmpty())
-		{
-			com += L" /groupuuid:\"";
-			com += g_sGroupingUUID;
-			com += L'"';
-		}
+		com += GetGroupingArguments();
 	}
 	// check if the params are set. If not, just add the files to the command line
 	if ((com.Find(L"%merged") < 0) && (com.Find(L"%base") < 0) && (com.Find(L"%theirs") < 0) && (com.Find(L"%mine") < 0))
@@ -415,12 +410,7 @@ BOOL CAppUtils::StartExtPatch(const CTGitPath& patchfile, const CTGitPath& dir, 
 		viewer = viewer + L" /patchoriginal:" + CCmdLineParser::EscapeValue(sOriginalDescription);
 	if (!sPatchedDescription.IsEmpty())
 		viewer = viewer + L" /patchpatched:" + CCmdLineParser::EscapeValue(sPatchedDescription);
-	if (!g_sGroupingUUID.IsEmpty())
-	{
-		viewer += L" /groupuuid:\"";
-		viewer += g_sGroupingUUID;
-		viewer += L'"';
-	}
+	viewer += GetGroupingArguments();
 	if (!LaunchApplication(viewer, CAppUtils::LaunchApplicationFlags().WaitForStartup(!!bWait).UseSpecificErrorMessage(IDS_ERR_DIFFVIEWSTART)))
 		return FALSE;
 	return TRUE;
@@ -454,7 +444,7 @@ CString CAppUtils::PickDiffTool(const CTGitPath& file1, const CTGitPath& file2)
 			return
 				L'"' + CPathUtils::GetAppDirectory() + L"TortoiseGitIDiff.exe" + L'"' +
 				L" /left:%base /right:%mine /lefttitle:%bname /righttitle:%yname" +
-				L" /groupuuid:\"" + g_sGroupingUUID + L'"';
+				GetGroupingArguments();
 		}
 	}
 
@@ -493,12 +483,7 @@ bool CAppUtils::StartExtDiff(
 			L'"' + CPathUtils::GetAppDirectory() + L"TortoiseGitMerge.exe" + L'"' +
 			L" /base:%base /mine:%mine /basename:%bname /minename:%yname" +
 			L" /basereflectedname:%bpath /minereflectedname:%ypath";
-		if (!g_sGroupingUUID.IsEmpty())
-		{
-			viewer += L" /groupuuid:\"";
-			viewer += g_sGroupingUUID;
-			viewer += L'"';
-		}
+		viewer += GetGroupingArguments();
 	}
 	// check if the params are set. If not, just add the files to the command line
 	if ((viewer.Find(L"%base") < 0) && (viewer.Find(L"%mine") < 0))
@@ -555,12 +540,7 @@ BOOL CAppUtils::StartUnifiedDiffViewer(const CString& patchfile, const CString& 
 		viewer = L'"' + viewer + L'"';
 		// add the params
 		viewer = viewer + L" /patchfile:%1 /title:%title";
-		if (!g_sGroupingUUID.IsEmpty())
-		{
-			viewer += L" /groupuuid:\"";
-			viewer += g_sGroupingUUID;
-			viewer += L'"';
-		}
+		viewer += GetGroupingArguments();
 		bInternal = true;
 	}
 
@@ -717,12 +697,7 @@ bool CAppUtils::LaunchTortoiseBlame(const CString& sBlameFile, const CString& Re
 	viewer += CCmdLineParser::EscapeValue(sBlameFile);
 	if (!Rev.IsEmpty() && Rev != GitRev::GetWorkingCopyRef())
 		viewer += L" /rev:" + CCmdLineParser::EscapeValue(Rev);
-	if (!g_sGroupingUUID.IsEmpty())
-	{
-		viewer += L" /groupuuid:\"";
-		viewer += g_sGroupingUUID;
-		viewer += L'"';
-	}
+	viewer += GetGroupingArguments();
 	viewer += L' ' + sParams;
 
 	return LaunchApplication(viewer, CAppUtils::LaunchApplicationFlags().UseSpecificErrorMessage(IDS_ERR_TGITBLAME));

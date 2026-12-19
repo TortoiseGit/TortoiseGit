@@ -86,6 +86,7 @@ CTortoiseProcApp::~CTortoiseProcApp()
 // The one and only CTortoiseProcApp object
 CTortoiseProcApp theApp;
 CString g_sGroupingUUID;
+CString g_sGroupingPath;
 CString g_sGroupingIcon;
 bool g_bGroupingRemoveIcon = false;
 HWND GetExplorerHWND()
@@ -264,7 +265,10 @@ BOOL CTortoiseProcApp::InitInstance()
 	CTGitPath cmdLinePath;
 	CTGitPathList pathList;
 	if (g_sGroupingUUID.IsEmpty())
+	{
 		g_sGroupingUUID = parser.GetVal(L"groupuuid");
+		g_sGroupingPath = parser.GetVal(L"grouppath");
+	}
 	if (parser.HasKey(L"pathfile"))
 	{
 		CString sPathfileArgument = CPathUtils::GetLongPathname(parser.GetVal(L"pathfile"));
@@ -330,6 +334,7 @@ BOOL CTortoiseProcApp::InitInstance()
 				CString wcroot;
 				if (GitAdminDir::HasAdminDir(g_Git.m_CurrentDir, true, &wcroot))
 				{
+					g_sGroupingPath = wcroot;
 					CStringA wcRootA{ CUnicodeUtils::GetUTF8(wcroot.MakeLower()) };
 					g_sGroupingUUID = GetHashText(wcRootA.GetBuffer(), wcRootA.GetLength(), HashType::HashSha1).c_str();
 
