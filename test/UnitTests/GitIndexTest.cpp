@@ -556,7 +556,7 @@ TEST_P(CBasicGitWithMultiLinkedTestWithSubmoduleRepoFixture, ReadHeadHashAndTree
 
 TEST_P(GitIndexCBasicGitFixture, ReadHeadHashAndTree_SHA256) // TODO
 {
-	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init --object-format=sha256");
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -b main --object-format=sha256");
 
 	CGitHeadFileList headList;
 	EXPECT_TRUE(headList.CheckHeadUpdate());
@@ -565,7 +565,7 @@ TEST_P(GitIndexCBasicGitFixture, ReadHeadHashAndTree_SHA256) // TODO
 
 TEST_P(GitIndexCBasicGitFixture, ReadHeadHashAndTree_Reftable_Unborn)
 {
-	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init --ref-format=reftable");
+	ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -b main --ref-format=reftable");
 
 	CGitHeadFileList headList;
 	EXPECT_TRUE(headList.CheckHeadUpdate());
