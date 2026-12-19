@@ -1524,6 +1524,7 @@
 #define IDC_REV1BTN1                    1729
 #define IDC_CHECK_NORECYCLEBIN          1730
 #define IDC_CHECK_DRYRUN                1731
+#define IDS_FETCHING_MISSING_BLOB       1732
 #define IDC_SYMBOLIZEREFNAMES           1733
 #define IDC_CHECK_SUBMODULE_NOFETCH     1734
 #define IDC_CHECK_SUBMODULE_MERGE       1735

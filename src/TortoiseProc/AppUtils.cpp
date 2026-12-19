@@ -3721,6 +3721,19 @@ int CAppUtils::Git2CertificateCheck(git_cert* base_cert, int /*valid*/, const ch
 	return GIT_ECERTIFICATE;
 }
 
+// Shows the fetch in a progress window, because the window that waits for the file would freeze without any sign of what's happening
+int CAppUtils::FetchMissingBlobWithProgress(const CString& cmd, CString& error)
+{
+	CProgressDlg progress(CWnd::FromHandle(GetActiveWindow()));
+	progress.m_PreText = CString(MAKEINTRESOURCE(IDS_FETCHING_MISSING_BLOB));
+	progress.m_GitCmd = cmd;
+	progress.m_AutoClose = GitProgressAutoClose::AUTOCLOSE_IF_NO_ERRORS;
+	progress.DoModal();
+	if (progress.m_GitStatus)
+		error = progress.m_LogText;
+	return static_cast<int>(progress.m_GitStatus);
+}
+
 bool CAppUtils::ShellOpen(const CString& file, HWND hwnd /*= nullptr */)
 {
 	if (reinterpret_cast<INT_PTR>(ShellExecute(hwnd, nullptr, file, nullptr, nullptr, SW_SHOW)) > HINSTANCE_ERROR)
