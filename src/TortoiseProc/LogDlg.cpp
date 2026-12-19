@@ -32,11 +32,22 @@
 #include "ClipboardHelper.h"
 #include "DPIAware.h"
 #include "LogDlgFileFilter.h"
+#include <atomic>
 
 #define MIN_CTRL_HEIGHT (CDPIAware::Instance().ScaleY(GetSafeHwnd(), 20))
 #define MIN_SPLITTER_HEIGHT (CDPIAware::Instance().ScaleY(GetSafeHwnd(), 10))
 
 #define WM_TGIT_REFRESH_SELECTION   (WM_APP + 1)
+#define WM_TGIT_DESCRIBE_DONE       (WM_APP + 2)
+
+struct CLogDlg::DescribeJob
+{
+	HWND hWnd = nullptr;
+	CGitHash hash;
+	CString result; // written by the thread before it sets done
+	std::atomic_bool done = false;
+	std::atomic_bool cancelled = false;
+};
 
 IMPLEMENT_DYNAMIC(CLogDlg, CResizableStandAloneDialog)
 CLogDlg::CLogDlg(CWnd* pParent /*=nullptr*/)
@@ -94,6 +105,8 @@ CLogDlg::~CLogDlg()
 	m_regbShowOtherRefs = m_bShowOtherRefs;
 	m_regbShowGravatar = m_bShowGravatar;
 	m_regAddBeforeCommit = m_bShowUnversioned;
+	if (m_describeJob)
+		m_describeJob->cancelled = true;
 }
 
 void CLogDlg::DoDataExchange(CDataExchange* pDX)
@@ -133,6 +146,7 @@ BEGIN_MESSAGE_MAP(CLogDlg, CResizableStandAloneDialog)
 	ON_BN_CLICKED(IDC_STATBUTTON, OnBnClickedStatbutton)
 
 	ON_MESSAGE(WM_TGIT_REFRESH_SELECTION, OnRefreshSelection)
+	ON_MESSAGE(WM_TGIT_DESCRIBE_DONE, OnDescribeDone)
 	ON_REGISTERED_MESSAGE(CFilterEdit::WM_FILTEREDIT_INFOCLICKED, OnClickedInfoIcon)
 	ON_REGISTERED_MESSAGE(CFilterEdit::WM_FILTEREDIT_CANCELCLICKED, OnClickedCancelFilter)
 
@@ -799,6 +813,7 @@ void CLogDlg::FillLogMessageCtrl(bool bShow /* = true*/)
 	auto pMsgView = static_cast<CRichEditCtrl*>(GetDlgItem(IDC_MSGVIEW));
 	// empty the log message view
 	pMsgView->SetWindowText(L" ");
+	m_describePendingHash.Empty();
 	FillPatchView(true);
 	// empty the changed files list
 	m_ChangedFileListCtrl.SetRedraw(FALSE);
@@ -851,13 +866,9 @@ void CLogDlg::FillLogMessageCtrl(bool bShow /* = true*/)
 		{
 			m_gravatar.LoadGravatar(pLogEntry->GetAuthorEmail());
 
-			CString out_describe;
-			if (m_bShowDescribe)
-			{
-				CString result;
-				if (!DescribeCommit(pLogEntry->m_CommitHash, result))
-					out_describe = L"Describe: " + result + L"\n";
-			}
+			// Show a placeholder for the describe line that DescribeInBackground() fills in later, because describing can take seconds in big repositories.
+			const bool describe = m_bShowDescribe && !pLogEntry->m_CommitHash.IsEmpty();
+			const CString out_describe = describe ? L"Describe: ...\n" : L"";
 
 			CString out_counter;
 			if (m_bShowBranchRevNo && !pLogEntry->m_CommitHash.IsEmpty())
@@ -950,6 +961,14 @@ void CLogDlg::FillLogMessageCtrl(bool bShow /* = true*/)
 			CAppUtils::StyleURLs(msg, pMsgView);
 			if (static_cast<DWORD>(CRegStdDWORD(L"Software\\TortoiseGit\\StyleCommitMessages", TRUE)) == TRUE)
 				CAppUtils::FormatTextInRichEditControl(pMsgView);
+
+			if (describe)
+			{
+				const long start = msg.Find(L'\n') + 1;
+				m_describePlaceholder = { start, start + out_describe.GetLength() };
+				m_describePendingHash = pLogEntry->m_CommitHash;
+				DescribeInBackground();
+			}
 
 			auto files = pLogEntry->GetFiles(&m_LogList); // either load the diff from disk cache and sets m_IsDiffFiles (then we safe a reload) or it enqueues it in the AsyncDiffThread
 			if (!pLogEntry->m_IsDiffFiles || pLogEntry->m_IsDiffFiles == 2)
@@ -1056,6 +1075,72 @@ void CLogDlg::FillLogMessageCtrl(bool bShow /* = true*/)
 	else
 		SetSortArrow(&m_ChangedFileListCtrl, -1, false);
 	m_ChangedFileListCtrl.SetRedraw(TRUE);
+}
+
+void CLogDlg::DescribeInBackground()
+{
+	if (m_describeJob && !m_describeJob->done)
+		return; // OnDescribeDone() starts the next one
+	auto job = std::make_shared<DescribeJob>();
+	job->hWnd = GetSafeHwnd();
+	job->hash = m_describePendingHash;
+	// Let the thread keep the job and a reference to libgit2 alive by itself, so that closing the dialog doesn't have to wait for it, because git_describe_commit can't be cancelled.
+	auto threadJob = new std::shared_ptr<DescribeJob>(job);
+	if (!AfxBeginThread([](LPVOID pVoid) -> UINT {
+		const std::unique_ptr<std::shared_ptr<DescribeJob>> threadJob(static_cast<std::shared_ptr<DescribeJob>*>(pVoid));
+		auto& job = **threadJob;
+		git_libgit2_init();
+		if (DescribeCommit(job.hash, job.result))
+			job.result.Empty();
+		git_libgit2_shutdown();
+		job.done = true;
+		if (!job.cancelled)
+			::PostMessage(job.hWnd, WM_TGIT_DESCRIBE_DONE, 0, 0);
+		return 0;
+	}, threadJob, THREAD_PRIORITY_BELOW_NORMAL))
+	{
+		delete threadJob;
+		return;
+	}
+	m_describeJob = job;
+}
+
+LRESULT CLogDlg::OnDescribeDone(WPARAM /*wParam*/, LPARAM /*lParam*/)
+{
+	if (!m_describeJob || !m_describeJob->done || m_describePendingHash.IsEmpty())
+		return 0;
+	if (m_describePendingHash != m_describeJob->hash)
+	{
+		DescribeInBackground(); // the selection changed meanwhile
+		return 0;
+	}
+
+	auto pMsgView = static_cast<CRichEditCtrl*>(GetDlgItem(IDC_MSGVIEW));
+	const CString line = L"Describe: " + (m_describeJob->result.IsEmpty() ? CString(L"no tag") : m_describeJob->result) + L"\n";
+	const long shift = line.GetLength() - (m_describePlaceholder.cpMax - m_describePlaceholder.cpMin);
+	CHARRANGE selection;
+	pMsgView->GetSel(selection);
+	for (auto pos : { &selection.cpMin, &selection.cpMax })
+		if (*pos >= m_describePlaceholder.cpMax)
+			*pos += shift;
+		else if (*pos > m_describePlaceholder.cpMin)
+			*pos = m_describePlaceholder.cpMin;
+	POINT scrollPos;
+	pMsgView->SendMessage(EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&scrollPos));
+	pMsgView->SetSel(m_describePlaceholder);
+	pMsgView->ReplaceSel(line);
+	auto links = m_LogList.m_ProjectProperties.FindBugIDPositions(line);
+	std::ranges::copy(CAppUtils::FindURLMatches(line), std::back_inserter(links));
+	for (auto& link : links)
+	{
+		link.cpMin += m_describePlaceholder.cpMin;
+		link.cpMax += m_describePlaceholder.cpMin;
+	}
+	CAppUtils::SetCharFormat(pMsgView, CFM_LINK, CFE_LINK, links);
+	pMsgView->SetSel(selection);
+	pMsgView->SendMessage(EM_SETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&scrollPos));
+	m_describePendingHash.Empty();
+	return 0;
 }
 
 void CLogDlg::FillPatchView(bool onlySetTimer)
