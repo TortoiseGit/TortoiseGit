@@ -24,6 +24,8 @@
 #include "GitForWindows.h"
 #include "UnicodeUtils.h"
 #include "gitdll.h"
+#include <execution>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include "FormatMessageWrapper.h"
@@ -2246,9 +2248,38 @@ int libgit2_addto_map_each_ref_fn(git_reference* rawref, void* payload)
 
 	return 0;
 }
+
+// Reads every loose ref file once, spread over all CPU cores, and drops what it read.
+// A virus scanner checks each file when it is first opened after it was written, which takes milliseconds,
+// and libgit2 opens the ref files one after another. Opened in parallel first, thousands of new refs take
+// a fraction of that time.
+static void ReadLooseRefsInParallel(git_repository* repo, const volatile LONG* cancel)
+{
+	std::vector<std::wstring> files;
+	std::error_code ec;
+	const std::filesystem::path refsDir{ static_cast<LPCWSTR>(CUnicodeUtils::GetUnicode(git_repository_commondir(repo)) + L"refs") };
+	for (std::filesystem::recursive_directory_iterator it{ refsDir, ec }, end; !ec && it != end; it.increment(ec))
+	{
+		if (it->is_regular_file(ec))
+			files.push_back(it->path().native());
+	}
+
+	std::for_each(std::execution::par, files.cbegin(), files.cend(), [cancel](const std::wstring& file) {
+		if (cancel && *cancel)
+			return;
+		CAutoFile handle = ::CreateFile(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		char content[64];
+		DWORD bytesRead = 0;
+		if (handle)
+			::ReadFile(handle, content, sizeof(content), &bytesRead, nullptr);
+	});
+}
+
 int CGit::GetMapHashToFriendName(git_repository* repo, MAP_HASH_NAME &map, const volatile LONG* cancel /* = nullptr */)
 {
 	ATLASSERT(repo);
+
+	ReadLooseRefsInParallel(repo, cancel);
 
 	map_each_ref_payload payloadContent = { repo, &map, cancel };
 
