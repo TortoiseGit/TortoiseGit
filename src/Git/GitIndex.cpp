@@ -412,13 +412,18 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const st
 		return -1;
 
 	std::string_view remaining(buff.get(), size);
-	// the header line
+	// the header line (e.g. "# pack-refs with: peeled fully-peeled sorted ") tells whether refs are sorted by byte order
+	bool isSorted = false;
 	if (!remaining.empty() && remaining.front() == '#')
 	{
 		const auto lineEnd = remaining.find('\n');
 		if (lineEnd == std::string_view::npos) // line not \n terminated, not allowed
 			return -1;
+		const auto header = remaining.substr(0, lineEnd);
 		remaining.remove_prefix(lineEnd + 1);
+		if (!header.starts_with("# pack-refs with: "))
+			return -1;
+		isSorted = (header.substr(strlen("# pack-refs with:")).find(" sorted ") != std::string_view::npos || header.ends_with(" sorted")) && CRegDWORD(L"Software\\TortoiseGit\\TrustPackedRefSortedProperty", TRUE);
 	}
 	while (!remaining.empty())
 	{
@@ -435,7 +440,10 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const st
 			return -1;
 
 		const auto ref = line.substr(2 * GIT_HASH_SIZE + 1);
-		if (ref != headRef)
+		const auto cmp = ref <=> headRef;
+		if (isSorted && cmp > 0) // sorted file: we passed the position where headRef would be
+			break;
+		if (cmp != 0)
 			continue;
 
 		CGitHash refHash = CGitHash::FromHexStr(line.substr(0, 2 * GIT_HASH_SIZE));

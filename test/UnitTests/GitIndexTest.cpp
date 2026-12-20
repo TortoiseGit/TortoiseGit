@@ -1317,6 +1317,19 @@ INSTANTIATE_TEST_SUITE_P(
 			PackedRef(HASH1, "refs/heads/main"),
 			0, HASH1
 		},
+		// Deliberately falsely marked as sorted to exercise early termination.
+		PackedRefsTestCase{
+			"SortedEarlyTermination",
+			SORTED_HEADER +
+			PackedRef(HASH2, "refs/heads/zulu") +
+			PackedRef(HASH1, "refs/heads/main")
+		},
+		PackedRefsTestCase{
+			"InvalidStart",
+			"# comment\n" +
+			PackedRef(HASH1, "refs/heads/main"),
+			-1
+		},
 		PackedRefsTestCase{
 			"EmptyLine",
 			SORTED_HEADER +
