@@ -1790,8 +1790,8 @@ int CGit::GetBranchList(STRING_VECTOR &list, int *current, BRANCH_TYPE type, boo
 			CStringUtils::TrimLeft(lineA);
 			if (lineA.empty())
 				return;
-			if (lineA.find(" -> ") != std::string_view::npos)
-				return; // skip something like: refs/origin/HEAD -> refs/origin/master
+			if (const auto symbolic = lineA.find(" -> "); symbolic != std::string_view::npos) // normalize symbolic refs: "refs/origin/HEAD -> refs/origin/master" to "refs/origin/HEAD"
+				lineA = lineA.substr(0, symbolic);
 
 			CString branch = CUnicodeUtils::GetUnicode(lineA);
 			if (lineA[0] == '*')
