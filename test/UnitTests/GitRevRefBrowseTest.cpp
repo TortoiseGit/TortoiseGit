@@ -41,7 +41,7 @@ static void GetGitRevRefMap()
 	CString err;
 	EXPECT_EQ(0, GitRevRefBrowser::GetGitRevRefMap(refMap, 0, err));
 	EXPECT_STREQ(L"", err);
-	EXPECT_EQ(13U, refMap.size());
+	EXPECT_EQ(14U, refMap.size());
 
 	GitRevRefBrowser rev = refMap[L"refs/heads/master"];
 	EXPECT_STREQ(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6", rev.m_CommitHash.ToString());
@@ -106,8 +106,8 @@ static void GetGitRevRefMap()
 	refMap.clear();
 	EXPECT_EQ(0, GitRevRefBrowser::GetGitRevRefMap(refMap, 1, err));
 	EXPECT_STREQ(L"", err);
-	EXPECT_EQ(6U, refMap.size());
-	for (const auto& branch : { L"refs/heads/master", L"refs/heads/master2", L"refs/remotes/origin/master", L"refs/tags/all-files-signed", L"refs/tags/also-signed", L"refs/tags/normal-tag" })
+	EXPECT_EQ(7U, refMap.size());
+	for (const auto& branch : { L"refs/heads/master", L"refs/heads/master2", L"refs/remotes/origin/HEAD", L"refs/remotes/origin/master", L"refs/tags/all-files-signed", L"refs/tags/also-signed", L"refs/tags/normal-tag" })
 		EXPECT_TRUE(refMap.find(branch) != refMap.end()) << "branch=\"" << branch << "\" failed";
 
 	refMap.clear();

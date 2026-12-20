@@ -916,7 +916,7 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	branches.clear();
 	current = -2;
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, &current, CGit::BRANCH_ALL));
-	ASSERT_EQ(8U, branches.size());
+	ASSERT_EQ(9U, branches.size());
 	EXPECT_EQ(1, current);
 	EXPECT_STREQ(L"forconflict", branches[0]);
 	EXPECT_STREQ(L"master", branches[1]);
@@ -925,12 +925,13 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	EXPECT_STREQ(L"simple-conflict", branches[4]);
 	EXPECT_STREQ(L"subdir/branch", branches[5]);
 	EXPECT_STREQ(L"tree-ref", branches[6]);
-	EXPECT_STREQ(L"remotes/origin/master", branches[7]);
+	EXPECT_STREQ(L"remotes/origin/HEAD", branches[7]);
+	EXPECT_STREQ(L"remotes/origin/master", branches[8]);
 
 	branches.clear();
 	current = -2;
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, &current, CGit::BRANCH_ALL, true));
-	ASSERT_EQ(7U, branches.size());
+	ASSERT_EQ(8U, branches.size());
 	EXPECT_EQ(-2, current); // not touched
 	EXPECT_STREQ(L"forconflict", branches[0]);
 	EXPECT_STREQ(L"master2", branches[1]);
@@ -938,25 +939,28 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	EXPECT_STREQ(L"simple-conflict", branches[3]);
 	EXPECT_STREQ(L"subdir/branch", branches[4]);
 	EXPECT_STREQ(L"tree-ref", branches[5]);
-	EXPECT_STREQ(L"remotes/origin/master", branches[6]);
+	EXPECT_STREQ(L"remotes/origin/HEAD", branches[6]);
+	EXPECT_STREQ(L"remotes/origin/master", branches[7]);
 
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL, true));
-	ASSERT_EQ(7U, branches.size());
+	ASSERT_EQ(8U, branches.size());
 	EXPECT_STREQ(L"forconflict", branches[0]);
 	EXPECT_STREQ(L"master2", branches[1]);
 	EXPECT_STREQ(L"signed-commit", branches[2]);
 	EXPECT_STREQ(L"simple-conflict", branches[3]);
 	EXPECT_STREQ(L"subdir/branch", branches[4]);
 	EXPECT_STREQ(L"tree-ref", branches[5]);
-	EXPECT_STREQ(L"remotes/origin/master", branches[6]);
+	EXPECT_STREQ(L"remotes/origin/HEAD", branches[6]);
+	EXPECT_STREQ(L"remotes/origin/master", branches[7]);
 
 	branches.clear();
 	current = -2;
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, &current, CGit::BRANCH_REMOTE));
-	ASSERT_EQ(1U, branches.size());
+	ASSERT_EQ(2U, branches.size());
 	EXPECT_EQ(-2, current); // not touched
-	EXPECT_STREQ(L"remotes/origin/master", branches[0]);
+	EXPECT_STREQ(L"remotes/origin/HEAD", branches[0]);
+	EXPECT_STREQ(L"remotes/origin/master", branches[1]);
 
 	STRING_VECTOR tags;
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
@@ -967,7 +971,7 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 
 	STRING_VECTOR refs;
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	ASSERT_EQ(13U, refs.size());
+	ASSERT_EQ(14U, refs.size());
 	EXPECT_STREQ(L"refs/heads/forconflict", refs[0]);
 	EXPECT_STREQ(L"refs/heads/master", refs[1]);
 	EXPECT_STREQ(L"refs/heads/master2", refs[2]);
@@ -976,11 +980,12 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	EXPECT_STREQ(L"refs/heads/subdir/branch", refs[5]);
 	EXPECT_STREQ(L"refs/heads/tree-ref", refs[6]);
 	EXPECT_STREQ(L"refs/notes/commits", refs[7]);
-	EXPECT_STREQ(L"refs/remotes/origin/master", refs[8]);
-	EXPECT_STREQ(L"refs/stash", refs[9]);
-	EXPECT_STREQ(L"refs/tags/all-files-signed", refs[10]);
-	EXPECT_STREQ(L"refs/tags/also-signed", refs[11]);
-	EXPECT_STREQ(L"refs/tags/normal-tag", refs[12]);
+	EXPECT_STREQ(L"refs/remotes/origin/HEAD", refs[8]);
+	EXPECT_STREQ(L"refs/remotes/origin/master", refs[9]);
+	EXPECT_STREQ(L"refs/stash", refs[10]);
+	EXPECT_STREQ(L"refs/tags/all-files-signed", refs[11]);
+	EXPECT_STREQ(L"refs/tags/also-signed", refs[12]);
+	EXPECT_STREQ(L"refs/tags/normal-tag", refs[13]);
 
 	MAP_HASH_NAME map;
 	EXPECT_EQ(0, m_Git.GetMapHashToFriendName(map));
@@ -1008,8 +1013,9 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	EXPECT_STREQ(L"refs/tags/also-signed^{}", map[CGitHash::FromHexStr(L"49ecdfff36bfe2b9b499b33e5034f427e2fa54dd")][1]);
 	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb")].size());//
 	EXPECT_STREQ(L"refs/tags/normal-tag", map[CGitHash::FromHexStr(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb")][0]);
-	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")].size());
-	EXPECT_STREQ(L"refs/remotes/origin/master", map[CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")][0]);
+	ASSERT_EQ(2U, map[CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")].size());
+	EXPECT_STREQ(L"refs/remotes/origin/HEAD", map[CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")][0]);
+	EXPECT_STREQ(L"refs/remotes/origin/master", map[CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")][1]);
 	ASSERT_EQ(1U, map[CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f")].size());
 	EXPECT_STREQ(L"refs/tags/all-files-signed^{}", map[CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f")][0]);
 
@@ -1021,48 +1027,59 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	EXPECT_EQ(-1, m_Git.DeleteRef(L"refs/tags/gibbednet"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(8U, branches.size());
+	EXPECT_EQ(9U, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(3U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(13U, refs.size());
+	EXPECT_EQ(14U, refs.size());
 
 	EXPECT_EQ(-1, m_Git.DeleteRef(L"refs/heads/gibbednet"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(8U, branches.size());
+	EXPECT_EQ(9U, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(3U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(13U, refs.size());
+	EXPECT_EQ(14U, refs.size());
 
 	EXPECT_EQ(-1, m_Git.DeleteRef(L"refs/remotes/origin/gibbednet"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(8U, branches.size());
+	EXPECT_EQ(9U, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(3U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(13U, refs.size());
+	EXPECT_EQ(14U, refs.size());
 
 	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/tags/normal-tag"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(8U, branches.size());
+	EXPECT_EQ(9U, branches.size());
 	tags.clear();
 	EXPECT_EQ(0, m_Git.GetTagList(tags));
 	EXPECT_EQ(2U, tags.size());
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(12U, refs.size());
+	EXPECT_EQ(13U, refs.size());
 
 	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/tags/all-files-signed^{}"));
+	branches.clear();
+	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
+	EXPECT_EQ(9U, branches.size());
+	tags.clear();
+	EXPECT_EQ(0, m_Git.GetTagList(tags));
+	EXPECT_EQ(1U, tags.size());
+	refs.clear();
+	EXPECT_EQ(0, m_Git.GetRefList(refs));
+	EXPECT_EQ(12U, refs.size());
+
+	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/heads/subdir/branch"));
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
 	EXPECT_EQ(8U, branches.size());
@@ -1073,18 +1090,7 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
 	EXPECT_EQ(11U, refs.size());
 
-	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/heads/subdir/branch"));
-	branches.clear();
-	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
-	EXPECT_EQ(7U, branches.size());
-	tags.clear();
-	EXPECT_EQ(0, m_Git.GetTagList(tags));
-	EXPECT_EQ(1U, tags.size());
-	refs.clear();
-	EXPECT_EQ(0, m_Git.GetRefList(refs));
-	EXPECT_EQ(10U, refs.size());
-
-	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/remotes/origin/master"));
+	EXPECT_EQ(0, m_Git.DeleteRef(L"refs/remotes/origin/master")); // refs/remotes/origin/HEAD is still there, but dangling, so ignore it as does "git.exe show-ref -d", cf. issue #2926
 	branches.clear();
 	EXPECT_EQ(0, m_Git.GetBranchList(branches, nullptr, CGit::BRANCH_ALL));
 	EXPECT_EQ(6U, branches.size());
@@ -1094,6 +1100,13 @@ static void GetBranchesTagsRefs(CGit& m_Git, config testConfig)
 	refs.clear();
 	EXPECT_EQ(0, m_Git.GetRefList(refs));
 	EXPECT_EQ(9U, refs.size());
+	MAP_HASH_NAME map2;
+	EXPECT_EQ(0, m_Git.GetMapHashToFriendName(map2));
+	EXPECT_TRUE(map2.find(CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")) == map2.end());
+	if (testConfig == GIT_CLI || testConfig == LIBGIT)
+		EXPECT_EQ(9U, map2.size()); // also contains the undereferenced tags with hashes
+	else
+		EXPECT_EQ(8U, map2.size());
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, GetBranchesTagsRefs)
@@ -4152,8 +4165,9 @@ TEST_P(CBasicGitWithTestRepoFixture, GetRefsCommitIsOn)
 
 	list.clear();
 	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f"), false, true, CGit::BRANCH_REMOTE));
-	ASSERT_EQ(1U, list.size());
-	EXPECT_STREQ(L"refs/remotes/origin/master", list[0]);
+	ASSERT_EQ(2U, list.size());
+	EXPECT_STREQ(L"refs/remotes/origin/HEAD", list[0]);
+	EXPECT_STREQ(L"refs/remotes/origin/master", list[1]);
 
 	list.clear();
 	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f"), false, true, CGit::BRANCH_LOCAL));
@@ -4165,17 +4179,6 @@ TEST_P(CBasicGitWithTestRepoFixture, GetRefsCommitIsOn)
 	EXPECT_STREQ(L"refs/heads/simple-conflict", list[4]);
 	EXPECT_STREQ(L"refs/heads/subdir/branch", list[5]);
 
-	list.clear();
-	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f"), false, true, CGit::BRANCH_ALL));
-	ASSERT_EQ(7U, list.size());
-	EXPECT_STREQ(L"refs/heads/forconflict", list[0]);
-	EXPECT_STREQ(L"refs/remotes/origin/master", list[6]);
-
-	// test for symbolic refs
-	CString adminDir;
-	ASSERT_TRUE(GitAdminDir::GetAdminDirPath(g_Git.m_CurrentDir, adminDir));
-	adminDir += L"refs\\remotes\\origin\\HEAD";
-	ASSERT_TRUE(CStringUtils::WriteStringToTextFile(adminDir, L"ref: refs/remotes/origin/master"));
 	list.clear();
 	EXPECT_EQ(0, m_Git.GetRefsCommitIsOn(list, CGitHash::FromHexStr(L"313a41bc88a527289c87d7531802ab484715974f"), false, true, CGit::BRANCH_ALL));
 	ASSERT_EQ(8U, list.size());
@@ -4241,7 +4244,7 @@ TEST_P(CBasicGitWithTestRepoFixture, GuessRefForHash)
 
 	// remote branch
 	EXPECT_EQ(0, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"a9d53b535cb49640a6099860ac4999f5a0857b91")));
-	EXPECT_STREQ(L"origin/master", ref);
+	EXPECT_STREQ(L"origin/HEAD", ref);
 
 	// no ref
 	EXPECT_EQ(1, m_Git.GuessRefForHash(ref, CGitHash::FromHexStr(L"1ce788330fd3a306c8ad37654063ceee13a7f172")));
