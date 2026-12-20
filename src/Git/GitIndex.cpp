@@ -411,54 +411,40 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const st
 	if (size != fileSize.LowPart)
 		return -1;
 
-	for (DWORD i = 0; i < fileSize.LowPart;)
+	std::string_view remaining(buff.get(), size);
+	// the header line
+	if (!remaining.empty() && remaining.front() == '#')
 	{
-		if (buff[i] == '^' || i == 0 && buff[i] == '#')
-		{
-			while (buff[i] != '\n')
-			{
-				++i;
-				if (i == fileSize.LowPart)
-					return -1;
-			}
-			++i;
+		const auto lineEnd = remaining.find('\n');
+		if (lineEnd == std::string_view::npos) // line not \n terminated, not allowed
+			return -1;
+		remaining.remove_prefix(lineEnd + 1);
+	}
+	while (!remaining.empty())
+	{
+		const auto lineEnd = remaining.find('\n');
+		if (lineEnd == std::string_view::npos || lineEnd == 0) // empty lines or lines not terminated with \n are not allowed
+			return -1;
+		const auto line = remaining.substr(0, lineEnd);
+		remaining.remove_prefix(lineEnd + 1);
+
+		if (line.front() == '^')
 			continue;
-		}
 
-		const DWORD hashStart = i;
-		while (buff[i] != ' ')
-		{
-			++i;
-			if (i == fileSize.LowPart)
-				return -1;
-		}
-		const DWORD hashEnd = i;
-
-		++i;
-		if (i >= fileSize.LowPart)
+		if (line.size() <= 2 * GIT_HASH_SIZE || line[2 * GIT_HASH_SIZE] != ' ')
 			return -1;
 
-		const DWORD refNameStart = i;
-		while (buff[i] != '\n')
-		{
-			++i;
-			if (i == fileSize.LowPart)
-				return -1;
-		}
-		const DWORD refNameEnd = i;
+		const auto ref = line.substr(2 * GIT_HASH_SIZE + 1);
+		if (ref != headRef)
+			continue;
 
-		if (const std::string_view ref(&buff[refNameStart], refNameEnd - refNameStart); ref == headRef)
-		{
-			CGitHash refHash = CGitHash::FromHexStr(std::string_view(&buff[hashStart], hashEnd - hashStart));
-			if (refHash.IsEmpty())
-				return -1;
+		CGitHash refHash = CGitHash::FromHexStr(line.substr(0, 2 * GIT_HASH_SIZE));
+		if (refHash.IsEmpty())
+			return -1;
 
-			m_Head = refHash;
-			m_bRefFromPackRefFile = true;
-			return 0;
-		}
-
-		++i;
+		m_Head = refHash;
+		m_bRefFromPackRefFile = true;
+		return 0;
 	}
 
 	// ref not found -> unborn branch
