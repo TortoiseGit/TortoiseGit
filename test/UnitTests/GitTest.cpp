@@ -23,12 +23,31 @@
 #include "RepositoryFixtures.h"
 #include "gtest_helper.h"
 
+// Clones the test repository without blobs, like "git clone --filter=blob:none" does
+class CBasicGitWithPartialCloneFixture : public CBasicGitWithTestRepoCreatorFixture
+{
+protected:
+	void SetUp() override
+	{
+		CBasicGitWithTestRepoCreatorFixture::SetUp();
+		SetUpTestRepo(m_Source.GetTempDir());
+		CString source = m_Source.GetTempDir();
+		source.Replace(L'\\', L'/');
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -C \"" + source + L"\" config uploadpack.allowFilter true");
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe clone -q --no-checkout --filter=blob:none \"file:///" + source + L"\" .");
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config core.autocrlf false");
+	}
+
+	CAutoTempDir m_Source;
+};
+
 // For performance reason, turn LIBGIT off by default,
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithEmptyRepositoryFixture, testing::Values(GIT_CLI, /*LIBGIT,*/ LIBGIT2, LIBGIT2_ALL), GitBackendName);
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithEmptyBareRepositoryFixture, testing::Values(GIT_CLI, /*LIBGIT,*/ LIBGIT2, LIBGIT2_ALL), GitBackendName);
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithTestRepoFixture, testing::Values(GIT_CLI, LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithTestRepoBareFixture, testing::Values(GIT_CLI, LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
 INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithSubmoduleRepositoryFixture, testing::Values(GIT_CLI, /*LIBGIT,*/ LIBGIT2, LIBGIT2_ALL), GitBackendName);
+INSTANTIATE_TEST_SUITE_P(CGit, CBasicGitWithPartialCloneFixture, testing::Values(GIT_CLI, LIBGIT, LIBGIT2, LIBGIT2_ALL), GitBackendName);
 
 TEST(CGit, RunSet)
 {
@@ -1431,6 +1450,35 @@ static void GetOneFile_InvalidRef(CGit& m_Git)
 	CString tmpFile = GetTempFile();
 	ASSERT_STRNE(L"", tmpFile);
 	EXPECT_EQ(-1, m_Git.GetOneFile(L"b9ef30183497cdaffffffffffffffbed7951dfeb", CTGitPath(L"utf8-nobom.txt"), tmpFile));
+}
+
+TEST_P(CBasicGitWithPartialCloneFixture, GetOneFile)
+{
+	EXPECT_GIT_RUN_FAIL(128, m_Git, L"git.exe --no-lazy-fetch cat-file -t c225b3f14869ec8b6da32d52bd15dba0b043031d"); // utf8-nobom.txt in b9ef3018
+	GetOneFile(m_Git);
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe --no-lazy-fetch cat-file -e c225b3f14869ec8b6da32d52bd15dba0b043031d");
+
+	EXPECT_GIT_RUN_FAIL(128, m_Git, L"git.exe --no-lazy-fetch cat-file -t 6e93f1c637a47e85a9eca1a3dbe1ae0ce1779701"); // "newfiles2 - Cöpy.txt" in 4c5c93d2
+	GetOneFile_utf8(m_Git);
+
+	GetOneFile_NotFound(m_Git);
+}
+
+TEST_P(CBasicGitWithPartialCloneFixture, FetchMissingBlobs)
+{
+	const CGitHash commit1 = CGitHash::FromHexStr(L"b9ef30183497cdad5c30b88d32dc1bed7951dfeb");
+	const CGitHash blob1 = CGitHash::FromHexStr(L"c225b3f14869ec8b6da32d52bd15dba0b043031d"); // utf8-nobom.txt in b9ef3018
+	const CGitHash commit2 = CGitHash::FromHexStr(L"4c5c93d2a0b368bc4570d5ec02ab03b9c4334d44");
+	const CGitHash blob2 = CGitHash::FromHexStr(L"6e93f1c637a47e85a9eca1a3dbe1ae0ce1779701"); // "newfiles2 - Cöpy.txt" in 4c5c93d2
+	const std::vector<std::pair<CGitHash, CTGitPath>> files{ { commit1, CTGitPath(L"utf8-nobom.txt") }, { commit2, CTGitPath(L"newfiles2 - Cöpy.txt") }, { commit1, CTGitPath(L"utf8-nobom.txt") } };
+	EXPECT_EQ((std::vector<CGitHash>{ blob1, blob2 }), m_Git.GetMissingBlobs(files));
+	EXPECT_TRUE(m_Git.GetMissingBlobs({ { commit1, CTGitPath(L"does-not-exist.txt") } }).empty());
+	EXPECT_TRUE(m_Git.GetMissingBlobs({ { CGitHash(), CTGitPath(L"utf8-nobom.txt") } }).empty()); // the working tree
+
+	CString error;
+	EXPECT_EQ(0, m_Git.FetchMissingBlobs(files, error));
+	EXPECT_TRUE(m_Git.GetMissingBlobs(files).empty());
+	EXPECT_EQ(0, m_Git.FetchMissingBlobs(files, error)); // nothing left to fetch
 }
 
 TEST_P(CBasicGitWithTestRepoFixture, GetOneFile)
