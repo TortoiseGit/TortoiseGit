@@ -2228,12 +2228,21 @@ int libgit2_addto_map_each_ref_fn(git_reference* rawref, void* payload)
 	CAutoReference ref{ std::move(rawref) };
 	auto payloadContent = static_cast<map_each_ref_payload*>(payload);
 
-	CString str = CUnicodeUtils::GetUnicode(git_reference_name(ref));
+	CAutoReference resolvedRef;
+	const git_oid* oid = git_reference_target(ref);
+	if (git_reference_type(ref) == GIT_REFERENCE_SYMBOLIC)
+	{
+		if (git_reference_resolve(resolvedRef.GetPointer(), ref))
+			return 0; // don't bail out for dangling symbolic references ("git.exe show-ref -d" also doesn't complain and skips those), cf. issue #2926
+		oid = git_reference_target(resolvedRef);
+	}
+	ATLASSERT(oid);
 
 	CAutoObject gitObject;
-	if (git_revparse_single(gitObject.GetPointer(), payloadContent->repo, git_reference_name(ref)))
-		return (git_reference_type(ref) == GIT_REFERENCE_SYMBOLIC) ? 0 : 1; // don't bail out for dangling symbolic references ("git.exe show-ref -d" also doesn't complain and skips those), cf. issue #2926
+	if (!oid || git_object_lookup(gitObject.GetPointer(), payloadContent->repo, oid, GIT_OBJECT_ANY) < 0)
+		return -1;
 
+	CString str = CUnicodeUtils::GetUnicode(git_reference_name(ref));
 	if (git_object_type(gitObject) == GIT_OBJECT_TAG)
 	{
 		str += L"^{}"; // deref tag
