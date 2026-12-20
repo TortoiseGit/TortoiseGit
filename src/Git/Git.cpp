@@ -1760,6 +1760,15 @@ int CGit::GetBranchList(STRING_VECTOR &list, int *current, BRANCH_TYPE type, boo
 				if (git_branch_name(&name, ref))
 					continue;
 
+				if (const auto refType = git_reference_type(ref); refType == GIT_REFERENCE_SYMBOLIC)
+				{
+					// skip dangling symbolic refs, e.g. refs/remotes/origin/HEAD pointing to a deleted refs/remotes/origin/master
+					// "git.exe branch" also doesn't complain and skips those
+					CAutoReference resolvedRef;
+					if (git_reference_resolve(resolvedRef.GetPointer(), ref))
+						continue;
+				}
+
 				CString branchname = CUnicodeUtils::GetUnicode(name);
 				if (branchType & GIT_BRANCH_REMOTE)
 					list.push_back(L"remotes/" + branchname);
@@ -2161,6 +2170,14 @@ int libgit2_addto_list_each_ref_fn(git_reference* rawref, void* payload)
 {
 	CAutoReference ref{ std::move(rawref) };
 	auto list = static_cast<STRING_VECTOR*>(payload);
+	if (const auto refType = git_reference_type(ref); refType == GIT_REFERENCE_SYMBOLIC)
+	{
+		// skip dangling symbolic refs, e.g. refs/remotes/origin/HEAD pointing to a deleted refs/remotes/origin/master
+		// "git.exe show-ref -d" also doesn't complain and skips those, cf. issue #2926
+		CAutoReference resolvedRef;
+		if (git_reference_resolve(resolvedRef.GetPointer(), ref))
+			return 0;
+	}
 	list->push_back(CUnicodeUtils::GetUnicode(git_reference_name(ref)));
 	return 0;
 }
@@ -2215,7 +2232,7 @@ int libgit2_addto_map_each_ref_fn(git_reference* rawref, void* payload)
 
 	CAutoObject gitObject;
 	if (git_revparse_single(gitObject.GetPointer(), payloadContent->repo, git_reference_name(ref)))
-		return (git_reference_is_remote(ref) && git_reference_type(ref) == GIT_REFERENCE_SYMBOLIC) ? 0 : 1; // don't bail out for symbolic remote references ("git.exe show-ref -d" also doesn't complain), cf. issue #2926
+		return (git_reference_type(ref) == GIT_REFERENCE_SYMBOLIC) ? 0 : 1; // don't bail out for dangling symbolic references ("git.exe show-ref -d" also doesn't complain and skips those), cf. issue #2926
 
 	if (git_object_type(gitObject) == GIT_OBJECT_TAG)
 	{
