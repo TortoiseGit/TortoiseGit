@@ -1231,3 +1231,204 @@ TEST_P(CBasicGitWithMultiLinkedTestWithSubmoduleRepoFixture, AdminDirMap) // Sub
 	workDir = g_AdminDirMap.GetWorkingCopy(CPathUtils::BuildPathWithPathDelimiter(m_MainWorkTreePath) + L".git\\modules\\sub1");
 	EXPECT_TRUE(CPathUtils::IsSamePath(CPathUtils::BuildPathWithPathDelimiter(m_MainWorkTreePath) + L"sub1", workDir));
 }
+
+namespace
+{
+	const std::string HASH1 = "0123456789abcdef0123456789abcdef01234567";
+	const std::string HASH2 = "abcdef0123456789abcdef0123456789abcdef01";
+	const std::string HASH256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+	const std::string SORTED_HEADER = "# pack-refs with: peeled fully-peeled sorted \n";
+	const std::string UNSORTED_HEADER = "# pack-refs with: peeled fully-peeled \n";
+
+	std::string PackedRef(const std::string& hash, const std::string& ref)
+	{
+		return hash + " " + ref + "\n";
+	}
+
+	struct PackedRefsTestCase
+	{
+		const char* name;
+		std::optional<std::string> content;
+		int expectedResult = 0;
+		std::string expectedHash{};
+	};
+}
+
+class CGitHeadFileListPackedRefsTest : public testing::TestWithParam<PackedRefsTestCase>
+{
+protected:
+	CAutoTempDir m_Dir;
+
+	void SetUp() override
+	{
+		const auto gitDir = m_Dir.GetTempDir() + L"\\.git";
+		ASSERT_TRUE(::CreateDirectory(gitDir, nullptr));
+		ASSERT_TRUE(CStringUtils::WriteStringToTextFile(gitDir + L"\\HEAD", L"ref: refs/heads/main\n"));
+		if (GetParam().content)
+			ASSERT_TRUE(CStringUtils::WriteStringToTextFile(gitDir + L"\\packed-refs", CUnicodeUtils::StdGetUnicode(GetParam().content.value()).c_str()));
+	}
+};
+
+INSTANTIATE_TEST_SUITE_P(
+	GitIndex,
+	CGitHeadFileListPackedRefsTest,
+	testing::Values(
+		PackedRefsTestCase{
+			"MissingFile",
+			std::nullopt
+		},
+		PackedRefsTestCase{
+			"EmptyFile",
+			""
+		},
+		PackedRefsTestCase{
+			"HeaderOnly",
+			SORTED_HEADER
+		},
+		PackedRefsTestCase{
+			"SHA1",
+			PackedRef(HASH1, "refs/heads/main"),
+			0, HASH1
+		},
+		PackedRefsTestCase{
+			"SHA256",
+			PackedRef(HASH256, "refs/heads/main"),
+			-1
+		},
+		PackedRefsTestCase{
+			"SortedRefs",
+			SORTED_HEADER +
+			PackedRef(HASH2, "refs/heads/develop") +
+			PackedRef(HASH1, "refs/heads/main") +
+			PackedRef(HASH2, "refs/heads/master"),
+			0, HASH1
+		},
+		PackedRefsTestCase{
+			"UnsortedRefsWithoutHeader",
+			PackedRef(HASH2, "refs/heads/zulu") +
+			PackedRef(HASH1, "refs/heads/main"),
+			0, HASH1
+		},
+		PackedRefsTestCase{
+			"UnsortedRefsWithHeader",
+			UNSORTED_HEADER +
+			PackedRef(HASH2, "refs/heads/zulu") +
+			PackedRef(HASH1, "refs/heads/main"),
+			0, HASH1
+		},
+		PackedRefsTestCase{
+			"EmptyLine",
+			SORTED_HEADER +
+			PackedRef(HASH1, "refs/heads/develop") +
+			"\n" +
+			PackedRef(HASH1, "refs/heads/main"),
+			-1
+		},
+		PackedRefsTestCase{
+			"SkipPeeledRefs",
+			UNSORTED_HEADER +
+			PackedRef(HASH2, "refs/tags/v1.0") +
+			"^" + HASH2 + "\n" +
+			PackedRef(HASH1, "refs/heads/main"),
+			0, HASH1
+		},
+		PackedRefsTestCase{
+			"ExactMatch",
+			PackedRef(HASH2, "refs/heads/main-old") +
+			PackedRef(HASH2, "refs/heads/ma") +
+			PackedRef(HASH1, "refs/heads/main"),
+			0, HASH1
+		},
+		PackedRefsTestCase{
+			"CaseSensitive",
+			PackedRef(HASH2, "refs/heads/Main") +
+			PackedRef(HASH1, "refs/heads/main"),
+			0, HASH1
+		},
+		PackedRefsTestCase{
+			"CaseMismatch",
+			PackedRef(HASH2, "refs/heads/Main")
+		},
+		PackedRefsTestCase{
+			"RefNotFound",
+			PackedRef(HASH2, "refs/heads/develop")
+		},
+		PackedRefsTestCase{
+			"InvalidHashLength",
+			PackedRef("1234", "refs/heads/main"),
+			-1
+		},
+		PackedRefsTestCase{
+			"InvalidHexCharacters",
+			PackedRef(std::string(2 * GIT_HASH_SIZE, 'z'), "refs/heads/main"),
+			-1
+		},
+		PackedRefsTestCase{
+			"ZeroHash",
+			PackedRef(std::string(2 * GIT_HASH_SIZE, '0'), "refs/heads/main"),
+			-1
+		},
+		PackedRefsTestCase{
+			"Tab",
+			HASH2 + "\trefs/heads/main",
+			-1
+		},
+		PackedRefsTestCase{
+			"NoSpace",
+			HASH2 + "refs/heads/main",
+			-1
+		},
+		PackedRefsTestCase{
+			"NoTrailingNewline",
+			HASH2 + " refs/heads/main",
+			-1
+		},
+		PackedRefsTestCase{
+			"InvalidLine",
+			"invalid\n" + 
+			HASH2 + " refs/heads/main",
+			-1
+		},
+		PackedRefsTestCase{
+			"PeeledRefWithoutTrailingNewline",
+			PackedRef(HASH2, "refs/tags/v1.0") +
+			"^" + HASH1,
+			-1
+		},
+		PackedRefsTestCase{
+			"TruncatedHash",
+			"0123456789abcdef",
+			-1
+		},
+		PackedRefsTestCase{
+			"TruncatedLineWithSpace",
+			HASH1 + " ",
+			-1
+		},
+		PackedRefsTestCase{
+			"TruncatedLine",
+			HASH1,
+			-1
+		}
+	),
+	[](const testing::TestParamInfo<PackedRefsTestCase>& info)
+	{
+		return info.param.name;
+	});
+
+TEST_P(CGitHeadFileListPackedRefsTest, ReadHeadHash)
+{
+	const auto& param = GetParam();
+
+	CGitHeadFileList head;
+	ASSERT_EQ(param.expectedResult, head.ReadHeadHash(m_Dir.GetTempDir()));
+
+	if (param.expectedHash.empty())
+		EXPECT_TRUE(head.GetHEADHash().IsEmpty());
+	else
+	{
+		const std::wstring expected(param.expectedHash.begin(), param.expectedHash.end());
+		EXPECT_STREQ(expected.c_str(), head.GetHEADHash().ToString());
+	}
+}

@@ -413,13 +413,13 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const st
 
 	for (DWORD i = 0; i < fileSize.LowPart;)
 	{
-		if (buff[i] == '#' || buff[i] == '^')
+		if (buff[i] == '^' || i == 0 && buff[i] == '#')
 		{
 			while (buff[i] != '\n')
 			{
 				++i;
 				if (i == fileSize.LowPart)
-					break;
+					return -1;
 			}
 			++i;
 			continue;
@@ -430,28 +430,26 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const st
 		{
 			++i;
 			if (i == fileSize.LowPart)
-				break;
+				return -1;
 		}
 		const DWORD hashEnd = i;
 
 		++i;
 		if (i >= fileSize.LowPart)
-			break;
+			return -1;
 
 		const DWORD refNameStart = i;
 		while (buff[i] != '\n')
 		{
 			++i;
 			if (i == fileSize.LowPart)
-				break;
+				return -1;
 		}
 		const DWORD refNameEnd = i;
 
-		const std::string_view ref(&buff[refNameStart], refNameEnd - refNameStart);
-		const std::string_view hash(&buff[hashStart], hashEnd - hashStart);
-		if (ref.size() > strlen("refs/heads/") && hash.size() == 2 * GIT_HASH_SIZE && ref == headRef)
+		if (const std::string_view ref(&buff[refNameStart], refNameEnd - refNameStart); ref == headRef)
 		{
-			CGitHash refHash = CGitHash::FromHexStr(hash);
+			CGitHash refHash = CGitHash::FromHexStr(std::string_view(&buff[hashStart], hashEnd - hashStart));
 			if (refHash.IsEmpty())
 				return -1;
 
@@ -460,12 +458,7 @@ int CGitHeadFileList::ReadHeadHashFromPackedRefs(const CString& gitdir, const st
 			return 0;
 		}
 
-		while (buff[i] == '\n')
-		{
-			++i;
-			if (i == fileSize.LowPart)
-				break;
-		}
+		++i;
 	}
 
 	// ref not found -> unborn branch
