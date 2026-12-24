@@ -84,7 +84,7 @@ protected:
 	CGitHash oldHash, newHash;
 	void SetUp() override
 	{
-		CBasicGitFixture::SetUp();
+		ASSERT_NO_FATAL_FAILURE(CBasicGitFixture::SetUp());
 		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q");
 		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config core.autocrlf false");
 		ASSERT_NO_FATAL_FAILURE(Write(L"file.txt", "old"));

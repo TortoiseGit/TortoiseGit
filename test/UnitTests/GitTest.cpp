@@ -700,7 +700,7 @@ static void IsUnbornBranch(CGit& m_Git)
 
 TEST_P(CBasicGitWithTestRepoFixture, IsUnbornBranch)
 {
-	IsUnbornBranch(m_Git);
+	ASSERT_NO_FATAL_FAILURE(IsUnbornBranch(m_Git));
 
 	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q --orphan orphanic");
 	EXPECT_TRUE(m_Git.IsUnbornBranch(L""));

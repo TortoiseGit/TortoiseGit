@@ -30,7 +30,7 @@ class GitIndexCBasicGitFixture : public CBasicGitFixture
 protected:
 	virtual void SetUp()
 	{
-		CBasicGitFixture::SetUp();
+		ASSERT_NO_FATAL_FAILURE(CBasicGitFixture::SetUp());
 		g_AdminDirMap.clear();
 	}
 };
@@ -40,7 +40,7 @@ class GitIndexCBasicGitWithTestRepoFixture : public CBasicGitWithTestRepoFixture
 protected:
 	virtual void SetUp()
 	{
-		CBasicGitWithTestRepoFixture::SetUp();
+		ASSERT_NO_FATAL_FAILURE(CBasicGitWithTestRepoFixture::SetUp());
 		g_AdminDirMap.clear();
 	}
 };
@@ -50,15 +50,15 @@ class CBasicGitWithMultiLinkedTestWithSubmoduleRepoFixture : public CBasicGitWit
 protected:
 	virtual void SetUp()
 	{
-		CBasicGitWithTestRepoCreatorFixture::SetUp();
+		ASSERT_NO_FATAL_FAILURE(CBasicGitWithTestRepoCreatorFixture::SetUp());
 
 		// ====Main Work Tree Setup====
 		SetUpTestRepo(m_MainWorkTreePath);
 
 		m_Git.m_CurrentDir = m_MainWorkTreePath;
-		EXPECT_NE(0, SetCurrentDirectory(m_MainWorkTreePath));
+		ASSERT_TRUE(::SetCurrentDirectory(m_MainWorkTreePath));
 
-		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q -f master");
 
 		if (CGit::ms_bCygwinGit || CGit::ms_bMsys2Git)
 			return;
@@ -68,13 +68,13 @@ protected:
 		SetUpTestRepo(m_SubmoduleSource);
 
 		//====Sub-Module Inside of The Main Work Tree (Root Level)====
-		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c protocol.file.allow=always submodule -q add \"" + m_SubmoduleSource + L"\" sub1");
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c protocol.file.allow=always submodule -q add \"" + m_SubmoduleSource + L"\" sub1");
 
-		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -a -m\"Add submodule for testing\"");
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -a -m\"Add submodule for testing\"");
 
 		// ====Linked Work Tree setup (Absolute Path)====
 		// Linked worktree using git worktree with an absolute path
-		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe worktree add -q -b TestBranch \"" + m_LinkedWorkTreePath + L"\"");
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe worktree add -q -b TestBranch \"" + m_LinkedWorkTreePath + L"\"");
 	}
 
 	CString m_MainWorkTreePath = m_Dir.GetTempDir() + L"\\MainWorkTree";

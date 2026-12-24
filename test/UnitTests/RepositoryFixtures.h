@@ -101,7 +101,7 @@ protected:
 		g_Git.m_IsUseLibGit2 = m_Git.m_IsUseLibGit2;
 		g_Git.m_IsUseLibGit2_mask = m_Git.m_IsUseLibGit2_mask;
 		// libgit relies on CWD being set to working tree
-		SetCurrentDirectory(m_Git.m_CurrentDir);
+		ASSERT_TRUE(::SetCurrentDirectory(m_Git.m_CurrentDir));
 
 		if (CGit::ms_LastMsysGitVersion == 0)
 			CGit::ms_LastMsysGitVersion = max(0, m_Git.GetGitVersion(nullptr, nullptr));
@@ -131,22 +131,22 @@ protected:
 		CString resourcesDir;
 		ASSERT_TRUE(GetResourcesDir(resourcesDir));
 		CPathUtils::TrimTrailingPathDelimiter(path);
-		CreateDirectory(path, nullptr);
-		ASSERT_TRUE(PathIsDirectory(path));
+		::CreateDirectory(path, nullptr);
+		ASSERT_TRUE(::PathIsDirectory(path));
 		if (!prefix.IsEmpty())
-			EXPECT_TRUE(CreateDirectory(path + prefix, nullptr));
+			ASSERT_TRUE(::CreateDirectory(path + prefix, nullptr));
 		CString repoDir = resourcesDir + L"\\" + m_reponame;
-		CopyRecursively(repoDir, path + prefix);
+		ASSERT_NO_FATAL_FAILURE(CopyRecursively(repoDir, path + prefix));
 		CString configFile = path + prefix + L"\\config";
 		CString text;
 		ASSERT_TRUE(CStringUtils::ReadStringFromTextFile(configFile, text));
 		text += L"\n[core]\n  autocrlf = false\n[user]\n  name = User\n  email = user@example.com\n";
-		EXPECT_TRUE(CStringUtils::WriteStringToTextFile(configFile, text));
+		ASSERT_TRUE(CStringUtils::WriteStringToTextFile(configFile, text));
 	}
 
 	virtual void SetUp() override
 	{
-		CBasicGitFixture::SetUp();
+		ASSERT_NO_FATAL_FAILURE(CBasicGitFixture::SetUp());
 	}
 
 	CString prefix;
@@ -161,8 +161,8 @@ protected:
 	CBasicGitWithTestRepoFixture(const CString& arepo) : CBasicGitWithTestRepoCreatorFixture(arepo) {};
 	virtual void SetUp() override
 	{
-		CBasicGitWithTestRepoCreatorFixture::SetUp();
-		SetUpTestRepo(m_Dir.GetTempDir());
+		ASSERT_NO_FATAL_FAILURE(CBasicGitWithTestRepoCreatorFixture::SetUp());
+		ASSERT_NO_FATAL_FAILURE(SetUpTestRepo(m_Dir.GetTempDir()));
 	}
 };
 
@@ -176,14 +176,14 @@ protected:
 	virtual void SetUp() override
 	{
 		prefix.Empty();
-		CBasicGitWithTestRepoFixture::SetUp();
+		ASSERT_NO_FATAL_FAILURE(CBasicGitWithTestRepoFixture::SetUp());
 
-		DeleteFile(m_Dir.GetTempDir() + L"\\index");
+		ASSERT_TRUE(::DeleteFile(m_Dir.GetTempDir() + L"\\index"));
 		CString configFile = m_Dir.GetTempDir() + L"\\config";
 		CString text;
 		ASSERT_TRUE(CStringUtils::ReadStringFromTextFile(configFile, text));
-		EXPECT_EQ(1, text.Replace(L"bare = false", L"bare = true"));
-		EXPECT_TRUE(CStringUtils::WriteStringToTextFile(configFile, text));
+		ASSERT_EQ(1, text.Replace(L"bare = false", L"bare = true"));
+		ASSERT_TRUE(CStringUtils::WriteStringToTextFile(configFile, text));
 	}
 };
 
@@ -204,7 +204,7 @@ class CBasicGitWithEmptyRepositoryFixture : public CBasicGitFixture
 protected:
 	virtual void SetUp() override
 	{
-		CBasicGitFixture::SetUp();
+		ASSERT_NO_FATAL_FAILURE(CBasicGitFixture::SetUp());
 		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q -b master");
 		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config core.autocrlf false");
 		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config user.name User");
@@ -217,7 +217,7 @@ class CBasicGitWithEmptyBareRepositoryFixture : public CBasicGitFixture
 protected:
 	virtual void SetUp() override
 	{
-		CBasicGitFixture::SetUp();
+		ASSERT_NO_FATAL_FAILURE(CBasicGitFixture::SetUp());
 		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q --bare -b master");
 	}
 };
