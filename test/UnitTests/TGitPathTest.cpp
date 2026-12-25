@@ -19,12 +19,271 @@
 //
 
 #include "stdafx.h"
+#include "RepositoryFixtures.h"
 #include "TGitPath.h"
 #include "Git.h"
 #include "StringUtils.h"
 #include "PreserveChdir.h"
 #include "AutoTempDir.h"
 #include "gtest_helper.h"
+#include <fstream>
+
+TEST(CTGitPath, SlashPathConversions)
+{
+	CTGitPath path;
+	EXPECT_STREQ(L"", path.GetWinPath());
+
+	path.SetFromGit(L"dir/sub/file.txt");
+	EXPECT_STREQ(L"dir\\sub\\file.txt", path.GetWinPath());
+	EXPECT_STREQ(L"dir\\sub\\file.txt", path.GetUIPathString());
+	EXPECT_STREQ(L"dir/sub/file.txt", path.GetGitPathString());
+
+	path.SetFromWin(L"dir\\sub\\");
+	EXPECT_STREQ(L"dir\\sub\\", path.GetWinPathString());
+	EXPECT_STREQ(L"dir/sub", path.GetGitPathString());
+	EXPECT_STREQ(L"dir\\sub\\", path.GetUIPathString());
+
+	path.SetFromUnknown(L"dir\\sub\\");
+	EXPECT_STREQ(L"dir\\sub", path.GetWinPathString());
+	EXPECT_STREQ(L"dir/sub", path.GetGitPathString());
+	EXPECT_STREQ(L"dir\\sub", path.GetUIPathString());
+
+	path.SetFromUnknown(L"dir/sub/");
+	EXPECT_STREQ(L"dir\\sub", path.GetWinPathString());
+	EXPECT_STREQ(L"dir/sub", path.GetGitPathString());
+	EXPECT_STREQ(L"dir\\sub", path.GetUIPathString());
+
+	// root paths keep their trailing slash
+	path.SetFromWin(L"C:");
+	EXPECT_STREQ(L"C:\\", path.GetWinPathString());
+	EXPECT_STREQ(L"C:/", path.GetGitPathString());
+	path.SetFromUnknown(L"C:");
+	EXPECT_STREQ(L"C:\\", path.GetWinPathString());
+	EXPECT_STREQ(L"C:/", path.GetGitPathString());
+
+	path.SetFromWin(L"C:\\");
+	EXPECT_STREQ(L"C:\\", path.GetWinPathString());
+	EXPECT_STREQ(L"C:/", path.GetGitPathString());
+}
+
+TEST(CTGitPath, GetFileOrDirectoryName)
+{
+	CTGitPath path;
+	path.SetFromGit(L"dir/sub/file.txt");
+	EXPECT_STREQ(L"file.txt", path.GetFileOrDirectoryName());
+
+	path.SetFromGit(L"dir/sub");
+	EXPECT_STREQ(L"sub", path.GetFileOrDirectoryName());
+
+	path.SetFromGit(L"file");
+	EXPECT_STREQ(L"file", path.GetFileOrDirectoryName());
+}
+
+TEST(CTGitPath, GetRootPathString)
+{
+	CTGitPath path;
+	path.SetFromWin(L"C:\\dir\\sub\\file.txt");
+	EXPECT_STREQ(L"C:\\", path.GetRootPathString());
+
+	path.SetFromWin(L"\\\\server\\share\\dir\\file.txt");
+	EXPECT_STREQ(L"\\\\server\\share", path.GetRootPathString());
+}
+
+TEST(CTGitPath, GetSubPath)
+{
+	CTGitPath path;
+	path.SetFromWin(L"C:\\repo\\dir\\file.txt");
+
+	EXPECT_STREQ(L"dir\\file.txt", path.GetSubPath(CTGitPath(L"C:\\repo")).GetWinPathString());
+	EXPECT_STREQ(L"dir\\file.txt", path.GetSubPath(CTGitPath(L"C:\\repo\\")).GetWinPathString());
+	EXPECT_STREQ(L"file.txt", path.GetSubPath(CTGitPath(L"C:\\repo\\dir")).GetWinPathString());
+	EXPECT_STREQ(L"file.txt", path.GetSubPath(CTGitPath(L"C:\\repo\\dir\\")).GetWinPathString());
+	// not below the given root
+	EXPECT_TRUE(path.GetSubPath(CTGitPath(L"D:\\repo")).IsEmpty());
+}
+
+TEST(CTGitPath, CheckChild)
+{
+	EXPECT_TRUE(CTGitPath::CheckChild(CTGitPath(L"C:\\repo"), CTGitPath(L"C:\\repo\\dir")));
+	EXPECT_TRUE(CTGitPath::CheckChild(CTGitPath(L"C:\\repo"), CTGitPath(L"C:\\repo\\dir\\file.txt")));
+	EXPECT_FALSE(CTGitPath::CheckChild(CTGitPath(L"C:\\repo"), CTGitPath(L"C:\\repo2")));
+	EXPECT_FALSE(CTGitPath::CheckChild(CTGitPath(L"C:\\repo\\dir"), CTGitPath(L"C:\\repo")));
+}
+
+TEST(CTGitPath, PredLeftEquivalentToRight)
+{
+	EXPECT_TRUE(CTGitPath::PredLeftEquivalentToRight(CTGitPath(L"C:\\Repo\\File.txt"), CTGitPath(L"C:\\Repo\\File.txt")));
+
+	EXPECT_FALSE(CTGitPath::PredLeftEquivalentToRight(CTGitPath(L"C:\\Repo\\File.txt"), CTGitPath(L"c:\\Repo\\File.txt")));
+	EXPECT_FALSE(CTGitPath::PredLeftEquivalentToRight(CTGitPath(L"C:\\Repo\\File.txt"), CTGitPath(L"c:\\repo\\file.TXT")));
+
+	CTGitPath fwd;
+	fwd.SetFromGit(L"C:/repo/file.txt");
+	EXPECT_TRUE(CTGitPath::PredLeftEquivalentToRight(CTGitPath(L"C:\\repo\\file.txt"), fwd));
+	EXPECT_FALSE(CTGitPath::PredLeftEquivalentToRight(CTGitPath(L"C:\\repo\\file.txt"), CTGitPath(L"C:\\repo\\file2.txt")));
+}
+
+TEST(CTGitPath, IsReadOnly)
+{
+	CAutoTempDir tmpDir;
+	const CString file = tmpDir.GetTempDir() + L"\\file.txt";
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, L"content"));
+
+	CTGitPath path(file);
+	EXPECT_FALSE(path.IsReadOnly());
+
+	ASSERT_TRUE(SetFileAttributes(file, FILE_ATTRIBUTE_READONLY));
+	CTGitPath readOnlyPath(file);
+	EXPECT_TRUE(readOnlyPath.IsReadOnly());
+	SetFileAttributes(file, FILE_ATTRIBUTE_NORMAL);
+}
+
+TEST(CTGitPathList, IsEqual)
+{
+	CTGitPathList a;
+	CTGitPathList b;
+	EXPECT_TRUE(a.IsEqual(b));
+
+	a.AddPath(CTGitPath(L"C:\\repo\\a.txt"));
+	EXPECT_FALSE(a.IsEqual(b));
+
+	b.AddPath(CTGitPath(L"C:\\repo\\a.txt"));
+	EXPECT_TRUE(a.IsEqual(b));
+
+	a.AddPath(CTGitPath(L"C:\\repo\\b.txt"));
+	b.AddPath(CTGitPath(L"C:\\repo\\c.txt"));
+	EXPECT_FALSE(a.IsEqual(b));
+}
+
+TEST(CTGitPathList, IsEqual_CaseDifferences)
+{
+	CTGitPathList a;
+	CTGitPathList b;
+	EXPECT_TRUE(a.IsEqual(b));
+
+	a.AddPath(CTGitPath(L"C:\\repo\\a.txt"));
+	EXPECT_FALSE(a.IsEqual(b));
+
+	b.AddPath(CTGitPath(L"c:\\REPO\\A.txt"));
+	EXPECT_FALSE(a.IsEqual(b));
+}
+
+TEST(CTGitPathList, RemovePath)
+{
+	CTGitPathList list;
+	EXPECT_EQ(0, list.GetCount());
+	list.AddPath(CTGitPath(L"C:\\repo\\a.txt"));
+	list.AddPath(CTGitPath(L"C:\\repo\\b.txt"));
+	list.AddPath(CTGitPath(L"C:\\repo\\c.txt"));
+	EXPECT_EQ(3, list.GetCount());
+
+	// not contained
+	list.RemovePath(CTGitPath(L"C:\\repo\\d.txt"));
+	EXPECT_EQ(3, list.GetCount());
+	list.RemovePath(CTGitPath(L"c:\\REPO\\B.txt"));
+	ASSERT_EQ(3, list.GetCount());
+
+	list.RemovePath(CTGitPath(L"C:\\repo\\b.txt"));
+	ASSERT_EQ(2, list.GetCount());
+	EXPECT_STREQ(L"C:\\repo\\a.txt", list[0].GetWinPathString());
+	EXPECT_STREQ(L"C:\\repo\\c.txt", list[1].GetWinPathString());
+}
+
+TEST(CTGitPathList, RemoveItem)
+{
+	CTGitPathList list;
+	list.AddPath(CTGitPath(L"C:\\repo\\a.txt"));
+	list.AddPath(CTGitPath(L"C:\\repo\\b.txt"));
+	EXPECT_EQ(2, list.GetCount());
+
+	// RemoveItem is case-sensitive
+	list.RemoveItem(CTGitPath(L"c:\\repo\\B.txt"));
+	EXPECT_EQ(2, list.GetCount());
+
+	list.RemoveItem(CTGitPath(L"C:\\repo\\a.txt"));
+	ASSERT_EQ(1, list.GetCount());
+	EXPECT_STREQ(L"C:\\repo\\b.txt", list[0].GetWinPathString());
+
+	list.RemoveItem(CTGitPath(L"C:\\repo\\b.txt"));
+	EXPECT_TRUE(list.IsEmpty());
+}
+
+TEST(CTGitPathList, LookForGitPath)
+{
+	CTGitPathList list;
+	EXPECT_EQ(nullptr, list.LookForGitPath(L"a.txt"));
+
+	list.AddPath(CTGitPath(L"a.txt"));
+	list.AddPath(CTGitPath(L"dir/b.txt"));
+
+	const CTGitPath* found = list.LookForGitPath(L"dir/b.txt");
+	ASSERT_NE(nullptr, found);
+	EXPECT_STREQ(L"dir/b.txt", found->GetGitPathString());
+	EXPECT_EQ(nullptr, list.LookForGitPath(L"c.txt"));
+}
+
+TEST(CTGitPathList, DirectoryQueries)
+{
+	CAutoTempDir tmpDir;
+	const CString dir = tmpDir.GetTempDir();
+	ASSERT_TRUE(CreateDirectory(dir + L"\\sub", nullptr));
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(dir + L"\\a.txt", L"a"));
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(dir + L"\\b.txt", L"b"));
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(dir + L"\\sub\\c.txt", L"c"));
+
+	CTGitPathList sameDir;
+	sameDir.AddPath(CTGitPath(dir + L"\\a.txt"));
+	sameDir.AddPath(CTGitPath(dir + L"\\b.txt"));
+	EXPECT_TRUE(sameDir.AreAllPathsFilesInOneDirectory());
+	EXPECT_STREQ(dir, sameDir.GetCommonDirectory().GetWinPathString());
+
+	CTGitPathList differentDirs;
+	differentDirs.AddPath(CTGitPath(dir + L"\\a.txt"));
+	differentDirs.AddPath(CTGitPath(dir + L"\\sub\\c.txt"));
+	EXPECT_FALSE(differentDirs.AreAllPathsFilesInOneDirectory());
+	EXPECT_STREQ(L"", differentDirs.GetCommonDirectory().GetWinPathString());
+
+	CTGitPathList withDirectory;
+	withDirectory.AddPath(CTGitPath(dir + L"\\a.txt"));
+	withDirectory.AddPath(CTGitPath(dir + L"\\sub"));
+	EXPECT_FALSE(withDirectory.AreAllPathsFilesInOneDirectory());
+}
+
+TEST(CTGitPathList, WriteToPathSpecFile)
+{
+	CAutoTempDir tmpDir;
+	const CString dir = tmpDir.GetTempDir();
+
+	CTGitPathList list;
+	list.AddPath(CTGitPath(L"a.txt"));
+	list.AddPath(CTGitPath(L"dir\\b.txt"));
+
+	CString specFile = dir + L"\\pathspec";
+	ASSERT_TRUE(list.WriteToPathSpecFile(specFile));
+	std::ifstream stream(specFile.GetString(), std::ios::binary);
+	ASSERT_TRUE(stream.is_open());
+	const std::string content((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+	// paths are written in git notation, each terminated by a NUL
+	EXPECT_EQ(std::string("a.txt\0dir/b.txt\0", 16), content);
+}
+
+TEST(CTGitPathList, DeleteAllFiles)
+{
+	CAutoTempDir tmpDir;
+	const CString dir = tmpDir.GetTempDir();
+	const CString file = dir + L"\\a.txt";
+	const CString file2 = dir + L"\\b.txt";
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, L"a"));
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file2, L"b"));
+
+	CTGitPathList list;
+	list.AddPath(CTGitPath(file));
+	list.AddPath(CTGitPath(file2));
+	list.DeleteAllFiles(false, false, false);
+	EXPECT_TRUE(list.IsEmpty());
+	EXPECT_FALSE(PathFileExists(file));
+	EXPECT_FALSE(PathFileExists(file2));
+}
 
 TEST(CTGitPath, GetDirectoryTest)
 {
@@ -2133,6 +2392,92 @@ TEST(CTGitPath, HashStashDir)
 	file = tmpDir.GetTempDir() + L"\\.git\\packed-refs";
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, L"# pack-refs with: peeled fully-peeled\nf3a76c72d89aebd63a0346dd92ecafecdc780822 refs/stashNotReal\n"));
 	EXPECT_FALSE(path.HasStashDir());
+}
+
+class CTGitPathWithTestRepoFixture : public CBasicGitWithTestRepoFixture
+{
+};
+
+INSTANTIATE_TEST_SUITE_P(CTGitPath, CTGitPathWithTestRepoFixture, testing::Values(LIBGIT2), GitBackendName);
+
+TEST_P(CTGitPathWithTestRepoFixture, RepositoryStateChecks)
+{
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard forconflict");
+
+	const CTGitPath path(m_Git.m_CurrentDir);
+	EXPECT_TRUE(path.IsWCRoot());
+	EXPECT_FALSE(path.IsCherryPickActive());
+	EXPECT_FALSE(path.IsMergeActive());
+	EXPECT_FALSE(path.IsRebaseActive());
+	EXPECT_FALSE(path.IsBisectActive());
+	EXPECT_FALSE(path.HasRebaseApply());
+	EXPECT_FALSE(path.HasSubmodules());
+
+	// a subdirectory is not a working copy root
+	ASSERT_TRUE(::CreateDirectory(m_Git.m_CurrentDir + L"\\sub", nullptr));
+	CTGitPath subPath;
+	subPath.SetFromWin(m_Git.m_CurrentDir + L"\\sub");
+	EXPECT_TRUE(subPath.HasAdminDir());
+	EXPECT_FALSE(subPath.IsWCRoot());
+
+	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(m_Git.m_CurrentDir + L"\\.gitmodules", L""));
+	EXPECT_TRUE(path.HasSubmodules());
+	EXPECT_TRUE(subPath.HasSubmodules());
+	ASSERT_TRUE(::DeleteFile(m_Git.m_CurrentDir + L"\\.gitmodules"));
+	ASSERT_TRUE(::RemoveDirectory(subPath.GetWinPathString()));
+
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe cherry-pick master2");
+	EXPECT_TRUE(path.IsCherryPickActive());
+	EXPECT_FALSE(path.IsMergeActive());
+	EXPECT_FALSE(path.IsRebaseActive());
+	EXPECT_FALSE(path.HasRebaseApply());
+
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard");
+	EXPECT_FALSE(path.IsCherryPickActive());
+
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe merge simple-conflict");
+	EXPECT_TRUE(path.IsMergeActive());
+	EXPECT_FALSE(path.IsCherryPickActive());
+	EXPECT_FALSE(path.IsRebaseActive());
+	EXPECT_FALSE(path.HasRebaseApply());
+
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe reset --hard");
+	EXPECT_FALSE(path.IsMergeActive());
+
+	EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe rebase simple-conflict");
+	EXPECT_TRUE(path.IsRebaseActive());
+	EXPECT_FALSE(path.IsMergeActive());
+	EXPECT_FALSE(path.IsCherryPickActive());
+
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe rebase --abort");
+	EXPECT_FALSE(path.IsRebaseActive());
+
+	ASSERT_TRUE(::CreateDirectory(m_Git.m_CurrentDir + L"\\.git\\tgitrebase.active", nullptr));
+	EXPECT_FALSE(path.HasRebaseApply());
+	EXPECT_TRUE(path.IsRebaseActive());
+	ASSERT_TRUE(::RemoveDirectory(m_Git.m_CurrentDir + L"\\.git\\tgitrebase.active"));
+
+	EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe bisect start HEAD~5 --");
+	EXPECT_TRUE(path.IsBisectActive());
+	EXPECT_FALSE(path.IsCherryPickActive());
+	EXPECT_FALSE(path.IsMergeActive());
+	EXPECT_FALSE(path.IsRebaseActive());
+	EXPECT_FALSE(path.HasRebaseApply());
+}
+
+TEST(CTGitPath, RepositoryStateChecks_NoRepository)
+{
+	CAutoTempDir tmpDir;
+	CTGitPath path;
+	path.SetFromWin(tmpDir.GetTempDir());
+
+	EXPECT_FALSE(path.HasSubmodules());
+	EXPECT_FALSE(path.HasRebaseApply());
+	EXPECT_FALSE(path.IsBisectActive());
+	EXPECT_FALSE(path.IsRebaseActive());
+	EXPECT_FALSE(path.IsCherryPickActive());
+	EXPECT_FALSE(path.IsMergeActive());
+	EXPECT_FALSE(path.IsWCRoot());
 }
 
 class MockCTGitPath : public CTGitPath

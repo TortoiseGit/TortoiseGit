@@ -166,3 +166,54 @@ TEST_P(CTortoiseGitBlameDataRepositoryFixture, OEM850FileTwoNewLinesAtEnd)
 	EXPECT_EQ(850, data.UpdateEncoding(850));
 	ExpectLines(data, kBlameContentTwoNewLines);
 }
+
+class CTortoiseGitBlameDataAsciiSHA1Fixture : public CBasicGitWithTestRepoFixture
+{
+};
+
+INSTANTIATE_TEST_SUITE_P(CTortoiseGitBlameData, CTortoiseGitBlameDataAsciiSHA1Fixture, testing::Values(LIBGIT2), GitBackendName);
+
+TEST_P(CTortoiseGitBlameDataAsciiSHA1Fixture, AsciiFile)
+{
+	const auto blameData = RunBlame(L"HEAD", L"ascii.txt");
+	auto data = ParseBlame(blameData);
+
+	EXPECT_EQ(CP_UTF8, data.UpdateEncoding(CP_UTF8));
+
+	const auto addedHash = CGitHash::FromHexStr(L"1fc3c9688e27596d8717b54f2939dc951568f6cb");
+	const auto changedHash = CGitHash::FromHexStr(L"7c3cbfe13a929d2291a574dca45e4fd2d2ac1aa6");
+
+	const struct
+	{
+		const char* content;
+		CGitHash hash;
+		int originalLineNumber;
+		const wchar_t* filename;
+		const wchar_t* author;
+	} expectedLines[] =
+	{
+		{ "Jupdida", addedHash,   1, L"ascii.txt", L"Some other User" },
+		{ "mguddg",  changedHash, 2, L"ascii.txt", L"Sven Strickroth" },
+		{ "fgj5",    addedHash,   3, L"ascii.txt", L"Some other User" },
+		{ "fjgedg",  changedHash, 4, L"ascii.txt", L"Sven Strickroth" },
+		{ "5egtdfg", addedHash,   5, L"ascii.txt", L"Some other User" },
+		{ "fg",      addedHash,   6, L"ascii.txt", L"Some other User" },
+		{ "fdg",     addedHash,   7, L"ascii.txt", L"Some other User" },
+		{ "45",      addedHash,   8, L"ascii.txt", L"Some other User" },
+	};
+
+	ASSERT_EQ(std::size(expectedLines), data.GetNumberOfLines());
+
+	for (size_t i = 0; i < std::size(expectedLines); ++i)
+	{
+		SCOPED_TRACE("i=" + std::to_string(i + 1));
+
+		const auto& expected = expectedLines[i];
+
+		EXPECT_STREQ(expected.content, data.GetUtf8Line(i));
+		EXPECT_EQ(expected.hash, data.GetHash(i));
+		EXPECT_EQ(expected.originalLineNumber, data.GetOriginalLineNumber(i));
+		EXPECT_STREQ(expected.filename, data.GetFilename(i));
+		EXPECT_STREQ(expected.author, data.GetAuthor(i));
+	}
+}

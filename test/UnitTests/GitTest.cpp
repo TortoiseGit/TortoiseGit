@@ -4550,3 +4550,182 @@ TEST(CGit, QuoteParameter_Cygwin)
 
 	QuoteParameter_Msys2Cygwin();
 }
+
+TEST(CGit, VectorToARGV_Empty)
+{
+	const auto argv = CGit::VectorToARGV({});
+	ASSERT_TRUE(argv);
+	EXPECT_EQ(1, argv.argc);
+	EXPECT_NE(nullptr, argv.argv[0]); // we do not care about the string content
+	EXPECT_EQ(nullptr, argv.argv[1]);
+}
+
+TEST(CGit, VectorToARGV)
+{
+	const auto argv = CGit::VectorToARGV({ "log", "--format=%H", "", "ü" });
+	ASSERT_TRUE(argv);
+	ASSERT_EQ(5, argv.argc);
+	EXPECT_NE(nullptr, argv.argv[0]); // we do not care about the string content
+	EXPECT_STREQ("log", argv.argv[1]);
+	EXPECT_STREQ("--format=%H", argv.argv[2]);
+	EXPECT_STREQ("", argv.argv[3]);
+	EXPECT_STREQ("ü", argv.argv[4]);
+	EXPECT_EQ(nullptr, argv.argv[5]);
+}
+
+static CString sCommitCmd{ L"git.exe -c user.name=Dummy -c user.email=dummy@example.com commit -q --allow-empty -m " };
+
+class GetSubmodulePointerFixture : public CBasicGitWithEmptyRepositoryFixture
+{
+protected:
+	CGit m_subgit;
+	CGitHash m_subBaseHash, m_subAHash, m_subBHash;
+
+	void SetUp() override
+	{
+		ASSERT_NO_FATAL_FAILURE(CBasicGitWithEmptyRepositoryFixture::SetUp());
+
+		CString subDir = m_Dir.GetTempDir() + L"\\sub";
+		ASSERT_TRUE(::CreateDirectory(subDir, nullptr));
+		m_subgit.m_CurrentDir = subDir;
+		m_subgit.m_IsUseGitDLL = false;
+		ASSERT_GIT_RUN_OK_EMPTY(m_subgit, L"git.exe init -q -b master");
+		ASSERT_GIT_RUN_OK_EMPTY(m_subgit, sCommitCmd + L"base");
+		ASSERT_EQ(0, m_subgit.GetHash(m_subBaseHash, L"HEAD"));
+		ASSERT_GIT_RUN_OK_EMPTY(m_subgit, sCommitCmd + L'a');
+		ASSERT_EQ(0, m_subgit.GetHash(m_subAHash, L"HEAD"));
+		ASSERT_GIT_RUN_OK_EMPTY(m_subgit, L"git.exe checkout -q -b other " + m_subBaseHash.ToString());
+		ASSERT_GIT_RUN_OK_EMPTY(m_subgit, sCommitCmd + L'b');
+		ASSERT_EQ(0, m_subgit.GetHash(m_subBHash, L"HEAD"));
+		ASSERT_NE(m_subAHash, m_subBHash);
+	}
+
+	void SetGitlink(const CGitHash& hash)
+	{
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe update-index --add --cacheinfo 160000," + hash.ToString() + L",sub");
+	}
+
+	void CommitSuper(const CString& subject)
+	{
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, sCommitCmd + CGit::QuoteParameter(subject));
+	}
+
+	// creates a merge conflict in the superproject for the submodule: master=m_subAHash, other=m_subBHash
+	void CreateSubmoduleConflict()
+	{
+		ASSERT_NO_FATAL_FAILURE(SetGitlink(m_subBaseHash));
+		ASSERT_NO_FATAL_FAILURE(CommitSuper(L"base"));
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe branch other");
+		ASSERT_NO_FATAL_FAILURE(SetGitlink(m_subAHash));
+		ASSERT_NO_FATAL_FAILURE(CommitSuper(L"a"));
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q other");
+		ASSERT_NO_FATAL_FAILURE(SetGitlink(m_subBHash));
+		ASSERT_NO_FATAL_FAILURE(CommitSuper(L"b"));
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe checkout -q master");
+		EXPECT_GIT_RUN_FAIL(1, m_Git, L"git.exe -c user.name=Dummy -c user.email=dummy@example.com merge other");
+	}
+};
+INSTANTIATE_TEST_SUITE_P(CGit, GetSubmodulePointerFixture, testing::Values(LIBGIT2), GitBackendName);
+
+TEST_P(GetSubmodulePointerFixture, CommittedSubmodule)
+{
+	ASSERT_NO_FATAL_FAILURE(SetGitlink(m_subAHash));
+
+	CGit::SubmoduleInfo info;
+	// pre-fill to verify that the result is reset
+	info.mergeconflictMineHash = m_subBHash;
+	info.mineLabel = L"stale";
+	EXPECT_EQ(0, m_subgit.GetSubmodulePointer(info));
+	EXPECT_EQ(m_subAHash, info.superProjectHash);
+	EXPECT_TRUE(info.mergeconflictMineHash.IsEmpty());
+	EXPECT_TRUE(info.mergeconflictTheirsHash.IsEmpty());
+	EXPECT_TRUE(info.AnyMatches(m_subAHash));
+	EXPECT_FALSE(info.AnyMatches(m_subBHash));
+}
+
+TEST_P(GetSubmodulePointerFixture, PointerIsFromIndexNotSubmoduleHead)
+{
+	ASSERT_NO_FATAL_FAILURE(SetGitlink(m_subBaseHash));
+
+	// sub's HEAD is m_subBHash (checked out 'other')
+	CGit::SubmoduleInfo info;
+	EXPECT_EQ(0, m_subgit.GetSubmodulePointer(info));
+	EXPECT_EQ(m_subBaseHash, info.superProjectHash);
+}
+
+TEST_P(GetSubmodulePointerFixture, SubmoduleNotInIndex)
+{
+	CGit::SubmoduleInfo info;
+	EXPECT_EQ(-1, m_subgit.GetSubmodulePointer(info));
+	EXPECT_TRUE(info.superProjectHash.IsEmpty());
+	EXPECT_FALSE(info.AnyMatches(m_subAHash));
+}
+
+TEST_P(GetSubmodulePointerFixture, NestedPathInSuperproject)
+{
+	// a plain (non-repository) subdirectory is not a submodule
+	const CString plainDir = m_Dir.GetTempDir() + L"\\plain";
+	ASSERT_TRUE(::CreateDirectory(plainDir, nullptr));
+	m_Git.m_CurrentDir = plainDir;
+
+	CGit::SubmoduleInfo info;
+	EXPECT_EQ(-1, m_Git.GetSubmodulePointer(info));
+	EXPECT_TRUE(info.superProjectHash.IsEmpty());
+}
+
+TEST_P(GetSubmodulePointerFixture, SuperprojectRootItself)
+{
+	ASSERT_NO_FATAL_FAILURE(SetGitlink(m_subAHash));
+
+	// the root of the repository itself has no pointer in any index
+
+	CGit::SubmoduleInfo info;
+	EXPECT_EQ(-1, m_Git.GetSubmodulePointer(info));
+	EXPECT_TRUE(info.superProjectHash.IsEmpty());
+}
+
+TEST_P(GetSubmodulePointerFixture, MergeConflict)
+{
+	ASSERT_NO_FATAL_FAILURE(CreateSubmoduleConflict());
+
+	CGit::SubmoduleInfo info;
+	EXPECT_EQ(0, m_subgit.GetSubmodulePointer(info));
+	EXPECT_TRUE(info.superProjectHash.IsEmpty());
+	EXPECT_EQ(m_subAHash, info.mergeconflictMineHash);
+	EXPECT_EQ(m_subBHash, info.mergeconflictTheirsHash);
+	EXPECT_STREQ(L"super-project-head", info.mineLabel);
+	EXPECT_STREQ(L"super-project-merge-head", info.theirsLabel);
+	EXPECT_TRUE(info.AnyMatches(m_subAHash));
+	EXPECT_TRUE(info.AnyMatches(m_subBHash));
+	EXPECT_FALSE(info.AnyMatches(m_subBaseHash));
+}
+
+TEST_P(GetSubmodulePointerFixture, MergeConflictDuringRebase)
+{
+	ASSERT_NO_FATAL_FAILURE(CreateSubmoduleConflict());
+	ASSERT_TRUE(::CreateDirectory(m_Git.m_CurrentDir + L"\\.git\\tgitrebase.active", nullptr));
+	EXPECT_TRUE(CTGitPath(m_Git.m_CurrentDir).IsRebaseActive());
+
+	CGit::SubmoduleInfo info;
+	EXPECT_EQ(0, m_subgit.GetSubmodulePointer(info));
+	EXPECT_EQ(m_subAHash, info.mergeconflictMineHash);
+	EXPECT_EQ(m_subBHash, info.mergeconflictTheirsHash);
+	EXPECT_STREQ(L"super-project-rebase-head", info.mineLabel);
+	EXPECT_STREQ(L"super-project-head", info.theirsLabel);
+}
+
+TEST(CGit, GetSubmodulePointer_NotAWorkingTree)
+{
+	CAutoTempDir dir;
+
+	CGit git;
+	git.m_CurrentDir = dir.GetTempDir();
+
+	CGit::SubmoduleInfo info;
+	EXPECT_EQ(-1, git.GetSubmodulePointer(info));
+	EXPECT_TRUE(info.superProjectHash.IsEmpty());
+
+	ASSERT_GIT_RUN_OK_EMPTY(git, L"git.exe init -q --bare -b main");
+	EXPECT_EQ(-1, git.GetSubmodulePointer(info));
+	EXPECT_TRUE(info.superProjectHash.IsEmpty());
+}

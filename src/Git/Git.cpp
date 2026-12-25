@@ -3943,8 +3943,10 @@ int CGit::GetSubmodulePointer(SubmoduleInfo& submoduleinfo) const
 {
 	submoduleinfo.Empty();
 
+#ifndef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
 	if (CRegDWORD(L"Software\\TortoiseGit\\LogShowSuperProjectSubmodulePointer", TRUE) != TRUE)
 		return 0;
+#endif
 
 	if (GitAdminDir::IsBareRepo(m_CurrentDir))
 		return -1;
