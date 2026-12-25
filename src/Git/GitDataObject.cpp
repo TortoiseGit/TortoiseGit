@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2016-2019, 2021-2023, 2025 - TortoiseGit
+// Copyright (C) 2016-2019, 2021-2023, 2025-2026 - TortoiseGit
 // Copyright (C) 2007-2014 - TortoiseSVN
 
 // This program is free software; you can redistribute it and/or
@@ -31,10 +31,23 @@ CLIPFORMAT CF_INETURL = static_cast<CLIPFORMAT>(RegisterClipboardFormat(CFSTR_IN
 CLIPFORMAT CF_SHELLURL = static_cast<CLIPFORMAT>(RegisterClipboardFormat(CFSTR_SHELLURL));
 CLIPFORMAT CF_FILE_ATTRIBUTES_ARRAY = static_cast<CLIPFORMAT>(RegisterClipboardFormat(CFSTR_FILE_ATTRIBUTES_ARRAY));
 
+static std::vector<CTGitPath> fillAllPaths(const CTGitPathList m_gitPaths) 
+{
+	std::vector<CTGitPath> allPaths;
+	for (int i = 0; i < m_gitPaths.GetCount(); ++i)
+	{
+		if (m_gitPaths[i].m_Action & (CTGitPath::LOGACTIONS_MISSING | CTGitPath::LOGACTIONS_DELETED) || m_gitPaths[i].IsDirectory())
+			continue;
+		allPaths.push_back(m_gitPaths[i]);
+	}
+	return allPaths;
+}
+
 GitDataObject::GitDataObject(const CTGitPathList& gitpaths, const CGitHash& rev, int stripLength)
 	: m_gitPaths(gitpaths)
 	, m_revision(rev)
 	, m_iStripLength(stripLength)
+	, m_allPaths(fillAllPaths(gitpaths)) // ensure m_allPaths cannot be modified
 {
 	ASSERT((m_revision.IsEmpty() && m_iStripLength == -1) || (!m_revision.IsEmpty() && m_iStripLength >= -1)); // m_iStripLength only possible if rev is set
 	for (int i = 0; i < m_gitPaths.GetCount(); ++i)
@@ -155,13 +168,6 @@ STDMETHODIMP GitDataObject::GetData(FORMATETC* pformatetcIn, STGMEDIUM* pmedium)
 	}
 	else if ((pformatetcIn->tymed & TYMED_HGLOBAL) && (pformatetcIn->dwAspect == DVASPECT_CONTENT) && (pformatetcIn->cfFormat == CF_FILEDESCRIPTOR))
 	{
-		for (int i = 0; i < m_gitPaths.GetCount(); ++i)
-		{
-			if (m_gitPaths[i].m_Action & (CTGitPath::LOGACTIONS_MISSING | CTGitPath::LOGACTIONS_DELETED) || m_gitPaths[i].IsDirectory())
-				continue;
-			m_allPaths.push_back(m_gitPaths[i]);
-		}
-
 		size_t dataSize;
 		if (HRESULT ret = SizeTMult(max(size_t(1), m_allPaths.size()) - 1, sizeof(FILEDESCRIPTOR), &dataSize); ret != S_OK)
 			return ret;

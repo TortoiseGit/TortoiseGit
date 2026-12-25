@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2016-2017, 2023, 2025 - TortoiseGit
+// Copyright (C) 2016-2017, 2023, 2025-2026 - TortoiseGit
 // Copyright (C) 2007-2008, 2010, 2012-2014 - TortoiseSVN
 
 // This program is free software; you can redistribute it and/or
@@ -78,9 +78,9 @@ private:
 	void CopyMedium(STGMEDIUM* pMedDest, STGMEDIUM* pMedSrc, FORMATETC* pFmtSrc);
 
 private:
-	CTGitPathList				m_gitPaths;
+	const CTGitPathList			m_gitPaths;
 	CGitHash					m_revision;
-	std::vector<CTGitPath>		m_allPaths;
+	const std::vector<CTGitPath> m_allPaths;
 	int							m_iStripLength = 0;
 	long						m_cRefCount = 0;
 	bool						m_containsExistingFiles = false;
