@@ -1,5 +1,6 @@
 // TortoiseGit - a Windows shell extension for easy version control
 
+// Copyright (C) 2026 - TortoiseGit
 // Copyright (C) 2007 - TortoiseSVN
 
 // This program is free software; you can redistribute it and/or
@@ -26,6 +27,12 @@
 class DropCopyAddCommand : public Command
 {
 public:
+	DropCopyAddCommand()
+	{
+		// the repository is derived from /droptarget in Execute(), not from the passed paths
+		m_pathRequirement = PathRequirement::PathRequired;
+	}
+
 	/**
 	 * Executes the command.
 	 */
