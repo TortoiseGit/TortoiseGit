@@ -389,7 +389,7 @@ int CGit::IsUnbornBranch(const CString& ref)
 	if (ref.IsEmpty() || ref == L"HEAD")
 		return IsInitRepos();
 	CString currentBranch;
-	const int ret = GetCurrentBranchFromFile(g_Git.m_CurrentDir, currentBranch);
+	const int ret = GetCurrentBranchFromFile(m_CurrentDir, currentBranch);
 	if (ret < 0)
 		return ret;
 	if (ref == currentBranch || currentBranch == StripRefName(ref))
@@ -879,23 +879,23 @@ void CGit::GetRemotePushBranch(const CString& localBranch, CString& pushRemote, 
 	CString configName;
 
 	configName.Format(L"branch.%s.pushremote", static_cast<LPCWSTR>(localBranch));
-	pushRemote = g_Git.GetConfigValue(configName);
+	pushRemote = GetConfigValue(configName);
 	if (pushRemote.IsEmpty())
 	{
-		pushRemote = g_Git.GetConfigValue(L"remote.pushdefault");
+		pushRemote = GetConfigValue(L"remote.pushdefault");
 		if (pushRemote.IsEmpty())
 		{
 			configName.Format(L"branch.%s.remote", static_cast<LPCWSTR>(localBranch));
-			pushRemote = g_Git.GetConfigValue(configName);
+			pushRemote = GetConfigValue(configName);
 		}
 	}
 
 	configName.Format(L"branch.%s.pushbranch", static_cast<LPCWSTR>(localBranch));
-	pushBranch = g_Git.GetConfigValue(configName); // do not strip branch name (for gerrit), see issue #1609)
+	pushBranch = GetConfigValue(configName); // do not strip branch name (for gerrit), see issue #1609)
 	if (pushBranch.IsEmpty())
 	{
 		configName.Format(L"branch.%s.merge", static_cast<LPCWSTR>(localBranch));
-		pushBranch = CGit::StripRefName(g_Git.GetConfigValue(configName));
+		pushBranch = CGit::StripRefName(GetConfigValue(configName));
 	}
 }
 
@@ -1414,7 +1414,7 @@ int CGit::GetSubmoduleHash(const CString& pathOfSubmodule, const CGitHash& revis
 	if (!m_IsUseLibGit2)
 		return 0;
 
-	CAutoRepository repository(g_Git.GetGitRepository());
+	CAutoRepository repository(GetGitRepository());
 	if (!repository)
 	{
 		err = GetLibGit2LastErr(L"Could not open repository.");
@@ -2504,12 +2504,12 @@ BOOL CGit::CheckMsysGitDir(BOOL bFallback)
 		PathCanonicalize(CStrBuf(msysGitDir, MAX_PATH), CGit::ms_LastMsysGitDir + L"\\..\\..");
 	CGit::ms_MsysGitRootDir = msysGitDir;
 
-	if (static_cast<CString>(CRegString(REG_SYSTEM_GITCONFIGPATH, L"", FALSE)) != g_Git.GetGitSystemConfig())
-		CRegString(REG_SYSTEM_GITCONFIGPATH, L"", FALSE) = g_Git.GetGitSystemConfig();
+	if (static_cast<CString>(CRegString(REG_SYSTEM_GITCONFIGPATH, L"", FALSE)) != GetGitSystemConfig())
+		CRegString(REG_SYSTEM_GITCONFIGPATH, L"", FALSE) = GetGitSystemConfig();
 
 	CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": ms_LastMsysGitDir = %s\n", static_cast<LPCWSTR>(CGit::ms_LastMsysGitDir));
 	CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": ms_MsysGitRootDir = %s\n", static_cast<LPCWSTR>(CGit::ms_MsysGitRootDir));
-	CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": System config = %s\n", static_cast<LPCWSTR>(g_Git.GetGitSystemConfig()));
+	CTraceToOutputDebugString::Instance()(_T(__FUNCTION__) L": System config = %s\n", static_cast<LPCWSTR>(GetGitSystemConfig()));
 	SetLibGit2SearchPath(GIT_CONFIG_LEVEL_PROGRAMDATA, L"");
 
 	if (ms_bCygwinGit)
@@ -2520,9 +2520,9 @@ BOOL CGit::CheckMsysGitDir(BOOL bFallback)
 	ms_LastMsysGitVersion = CRegDWORD(L"Software\\TortoiseGit\\git_cached_version");
 
 	// Configure libgit2 search paths
-	SetLibGit2SearchPath(GIT_CONFIG_LEVEL_SYSTEM, CTGitPath(g_Git.GetGitSystemConfig()).GetContainingDirectory().GetWinPathString());
-	SetLibGit2SearchPath(GIT_CONFIG_LEVEL_GLOBAL, g_Git.GetHomeDirectory());
-	SetLibGit2SearchPath(GIT_CONFIG_LEVEL_XDG, g_Git.GetGitGlobalXDGConfig(true));
+	SetLibGit2SearchPath(GIT_CONFIG_LEVEL_SYSTEM, CTGitPath(GetGitSystemConfig()).GetContainingDirectory().GetWinPathString());
+	SetLibGit2SearchPath(GIT_CONFIG_LEVEL_GLOBAL, GetHomeDirectory());
+	SetLibGit2SearchPath(GIT_CONFIG_LEVEL_XDG, GetGitGlobalXDGConfig(true));
 	static git_smart_subtransport_definition ssh_wintunnel_subtransport_definition = { [](git_smart_subtransport **out, git_transport* owner, void*) -> int { return git_smart_subtransport_ssh_wintunnel(out, owner, FindExecutableOnPath(g_Git.m_Environment.GetEnv(L"GIT_SSH"), g_Git.m_Environment.GetEnv(L"PATH")), g_Git.m_Environment); }, 0 };
 	git_transport_register("ssh", git_transport_smart, &ssh_wintunnel_subtransport_definition);
 	git_transport_register("ssh+git", git_transport_smart, &ssh_wintunnel_subtransport_definition);
@@ -2618,7 +2618,7 @@ CStringA CGit::GetGitPathStringA(const CString &path)
 
 CString CGit::GetGitGlobalConfig() const
 {
-	return g_Git.GetHomeDirectory() + L"\\.gitconfig";
+	return GetHomeDirectory() + L"\\.gitconfig";
 }
 
 CString CGit::GetGitGlobalXDGConfig(bool returnDirectory) const
@@ -2644,7 +2644,7 @@ CString CGit::GetGitGlobalXDGConfig(bool returnDirectory) const
 		}
 	}
 
-	CString xdgInHome = g_Git.GetHomeDirectory();
+	CString xdgInHome = GetHomeDirectory();
 	xdgInHome += L"\\.config\\git";
 	if (returnDirectory)
 		return xdgInHome;
@@ -2803,12 +2803,12 @@ unsigned int CGit::Hash2int(const CGitHash &hash)
 int CGit::RefreshGitIndex()
 {
 	// HACK: don't use internal update-index if we have a git-lfs enabled repository as the libgit version fails when executing the filter, issue #3220
-	if (g_Git.m_IsUseGitDLL && !CTGitPath(g_Git.m_CurrentDir).HasLFS())
+	if (m_IsUseGitDLL && !CTGitPath(m_CurrentDir).HasLFS())
 	{
 		CAutoLocker lock(g_Git.m_critGitDllSec);
 		try
 		{
-			g_Git.CheckAndInitDll();
+			CheckAndInitDll();
 
 			SCOPE_EXIT{ git_exit_cleanup(); };
 			return git_update_index();
@@ -2877,12 +2877,12 @@ int CGit::GetOneFile(const CString &Refname, const CTGitPath &path, const CStrin
 
 		return 0;
 	}
-	else if (g_Git.m_IsUseGitDLL)
+	else if (m_IsUseGitDLL)
 	{
 		CAutoLocker lock(g_Git.m_critGitDllSec);
 		try
 		{
-			g_Git.CheckAndInitDll();
+			CheckAndInitDll();
 			CStringA ref, patha, outa;
 			ref = CUnicodeUtils::GetUTF8(Refname);
 			patha = CUnicodeUtils::GetUTF8(path.GetGitPathString());
@@ -3222,12 +3222,12 @@ static int resolve_to_tree(git_repository *repo, const char *identifier, git_tre
 }
 
 /* use libgit2 get unified diff */
-static int GetUnifiedDiffLibGit2(const CTGitPath& path, const CString& revOld, const CString& revNew, std::function<void(const git_buf*, void*)> statCallback, git_diff_line_cb callback, void* data, bool /* bMerge */, bool bNoPrefix)
+static int GetUnifiedDiffLibGit2(CGit& git, const CTGitPath& path, const CString& revOld, const CString& revNew, std::function<void(const git_buf*, void*)> statCallback, git_diff_line_cb callback, void* data, bool /* bMerge */, bool bNoPrefix)
 {
 	CStringA tree1 = CUnicodeUtils::GetUTF8(revNew);
 	CStringA tree2 = CUnicodeUtils::GetUTF8(revOld);
 
-	CAutoRepository repo(g_Git.GetGitRepository());
+	CAutoRepository repo(git.GetGitRepository());
 	if (!repo)
 		return -1;
 
@@ -3329,7 +3329,7 @@ int CGit::GetUnifiedDiff(const CTGitPath& path, const CString& rev1, const CStri
 		CAutoFILE file = _wfsopen(patchfile, L"wb", SH_DENYRW);
 		if (!file)
 			return -1;
-		return GetUnifiedDiffLibGit2(path, rev1, rev2, UnifiedDiffStatToFile, UnifiedDiffToFile, file, bMerge, bNoPrefix);
+		return GetUnifiedDiffLibGit2(*this, path, rev1, rev2, UnifiedDiffStatToFile, UnifiedDiffToFile, file, bMerge, bNoPrefix);
 	}
 	else
 	{
@@ -3369,7 +3369,7 @@ static int UnifiedDiffToStringA(const git_diff_delta * /*delta*/, const git_diff
 int CGit::GetUnifiedDiff(const CTGitPath& path, const CString& rev1, const CString& rev2, CStringA& buffer, bool bMerge, bool bCombine, int diffContext)
 {
 	if (UsingLibGit2(GIT_CMD_DIFF))
-		return GetUnifiedDiffLibGit2(path, rev1, rev2, UnifiedDiffStatToStringA, UnifiedDiffToStringA, &buffer, bMerge, false);
+		return GetUnifiedDiffLibGit2(*this, path, rev1, rev2, UnifiedDiffStatToStringA, UnifiedDiffToStringA, &buffer, bMerge, false);
 	else
 	{
 		CString cmd;
@@ -3841,7 +3841,7 @@ int CGit::GetTagInfo(const CString& tagName, CString& output, const std::functio
 {
 	if (m_IsUseLibGit2)
 	{
-		CAutoRepository repo{ g_Git.GetGitRepository() };
+		CAutoRepository repo{ GetGitRepository() };
 		if (!repo)
 			return -1;
 		CAutoReference ref;
@@ -3899,7 +3899,7 @@ int CGit::GetTagInfo(const CString& tagName, CString& output, const std::functio
 		output = e.cause();
 		return -1;
 	}
-	if (g_Git.Run(cmd, &output, CP_UTF8) != 0)
+	if (Run(cmd, &output, CP_UTF8) != 0)
 		return -1;
 
 	if (CStringUtils::StartsWith(output, L"object "))
@@ -3946,10 +3946,10 @@ int CGit::GetSubmodulePointer(SubmoduleInfo& submoduleinfo) const
 	if (CRegDWORD(L"Software\\TortoiseGit\\LogShowSuperProjectSubmodulePointer", TRUE) != TRUE)
 		return 0;
 
-	if (GitAdminDir::IsBareRepo(g_Git.m_CurrentDir))
+	if (GitAdminDir::IsBareRepo(m_CurrentDir))
 		return -1;
 	CString superprojectRoot;
-	GitAdminDir::HasAdminDir(g_Git.m_CurrentDir, false, &superprojectRoot);
+	GitAdminDir::HasAdminDir(m_CurrentDir, false, &superprojectRoot);
 	if (superprojectRoot.IsEmpty())
 		return -1;
 
@@ -3962,9 +3962,9 @@ int CGit::GetSubmodulePointer(SubmoduleInfo& submoduleinfo) const
 
 	CString submodulePath;
 	if (superprojectRoot[superprojectRoot.GetLength() - 1] == L'\\')
-		submodulePath = g_Git.m_CurrentDir.Right(g_Git.m_CurrentDir.GetLength() - superprojectRoot.GetLength());
+		submodulePath = m_CurrentDir.Right(m_CurrentDir.GetLength() - superprojectRoot.GetLength());
 	else
-		submodulePath = g_Git.m_CurrentDir.Right(g_Git.m_CurrentDir.GetLength() - superprojectRoot.GetLength() - 1);
+		submodulePath = m_CurrentDir.Right(m_CurrentDir.GetLength() - superprojectRoot.GetLength() - 1);
 	submodulePath.Replace(L'\\', L'/');
 
 	// if current submodule is in conflict state, return the relevant hashes
