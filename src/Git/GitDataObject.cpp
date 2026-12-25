@@ -132,7 +132,16 @@ STDMETHODIMP GitDataObject::GetData(FORMATETC* pformatetcIn, STGMEDIUM* pmedium)
 			filepath = CTempFiles::Instance().GetTempFilePath(true).GetWinPathString();
 			if (pformatetcIn->lindex >= 0 && pformatetcIn->lindex < static_cast<LONG>(m_allPaths.size()))
 			{
-				if (g_Git.GetOneFile(m_revision.ToString(), m_allPaths[pformatetcIn->lindex], filepath))
+				// Fetches the missing blobs of all dragged files with the first one, so that each file doesn't start a fetch of its own
+				if (!m_fetchMissingBlobsResult)
+				{
+					std::vector<std::pair<CGitHash, CTGitPath>> files;
+					for (const auto& path : m_allPaths)
+						files.emplace_back(m_revision, path);
+					CString error;
+					m_fetchMissingBlobsResult = g_Git.FetchMissingBlobs(files, error);
+				}
+				if (*m_fetchMissingBlobsResult || g_Git.GetOneFile(m_revision.ToString(), m_allPaths[pformatetcIn->lindex], filepath))
 				{
 					DeleteFile(filepath);
 					return STG_E_ACCESSDENIED;

@@ -81,6 +81,7 @@ private:
 	CTGitPathList				m_gitPaths;
 	CGitHash					m_revision;
 	std::vector<CTGitPath>		m_allPaths;
+	std::optional<int>			m_fetchMissingBlobsResult;
 	int							m_iStripLength = 0;
 	long						m_cRefCount = 0;
 	bool						m_containsExistingFiles = false;

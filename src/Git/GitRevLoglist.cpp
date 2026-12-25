@@ -45,6 +45,7 @@ void GitRevLoglist::Clear()
 	m_RefAction.Empty();
 	m_Mark = 0;
 	m_IsDiffFiles = FALSE;
+	m_HasMissingBlobs = false;
 	m_CallDiffAsync = nullptr;
 	m_IsSimpleListReady = FALSE;
 }
@@ -177,6 +178,7 @@ int GitRevLoglist::SafeFetchFullInfo(CGit* git)
 	AcquireSRWLockExclusive(&m_lock);
 	SCOPE_EXIT { ReleaseSRWLockExclusive(&m_lock); };
 	m_Files.Clear();
+	m_HasMissingBlobs = false;
 	if (git->UsingLibGit2(CGit::GIT_CMD_LOGLISTDIFF))
 	{
 		CAutoRepository repo(git->GetGitRepository());
@@ -398,6 +400,8 @@ int GitRevLoglist::SafeFetchFullInfo(CGit* git)
 				path.m_StatAdd.Format(L"%d", inc);
 				path.m_StatDel.Format(L"%d", dec);
 			}
+			if (isBin == 2)
+				m_HasMissingBlobs = true;
 			m_Files.AddPath(path);
 		}
 		git_diff_flush(git->GetGitDiff());
