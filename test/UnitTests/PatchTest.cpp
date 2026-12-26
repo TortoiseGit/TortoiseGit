@@ -473,3 +473,42 @@ TEST(CPatch, PatchFile_BOMChanges)
 		EXPECT_STREQ(patch.GetRevision2(3), hashAfter.ToString(patch.GetRevision2(3).GetLength()));
 	}
 }
+
+TEST(CPatch, Parse_BinaryChangesSkipped)
+{
+	CString resourceDir;
+	ASSERT_TRUE(GetResourcesDir(resourceDir));
+
+	CPatch patch;
+	EXPECT_TRUE(patch.OpenUnifiedDiffFile(resourceDir + L"\\patches\\binary-mixed.patch"));
+	EXPECT_STREQ(L"", patch.GetErrorMessage());
+
+	ASSERT_EQ(3U, patch.GetSkippedBinaryFiles().size());
+	EXPECT_STREQ(L"image.png", patch.GetSkippedBinaryFiles()[0]);
+	EXPECT_STREQ(L"data.bin", patch.GetSkippedBinaryFiles()[1]);
+	EXPECT_STREQ(L"doc/images/en/AddedIcon.png", patch.GetSkippedBinaryFiles()[2]);
+
+	// the text diff following the binary entries must not be attached to them
+	ASSERT_EQ(1, patch.GetNumberOfFiles());
+	EXPECT_STREQ(L"text.txt", patch.GetFilename(0));
+	EXPECT_STREQ(L"text.txt", patch.GetFilename2(0));
+	EXPECT_STREQ(L"4444444", patch.GetRevision(0));
+	EXPECT_STREQ(L"5555555", patch.GetRevision2(0));
+	auto& chunks = patch.GetChunks(0);
+	ASSERT_EQ(1U, chunks.size());
+	EXPECT_EQ(4, chunks[0]->arLines.GetCount());
+	EXPECT_EQ(3, chunks[0]->lAddLength);
+	EXPECT_EQ(3, chunks[0]->lRemoveLength);
+}
+
+TEST(CPatch, Parse_BinaryOnly)
+{
+	CString resourceDir;
+	ASSERT_TRUE(GetResourcesDir(resourceDir));
+
+	CPatch patch;
+	EXPECT_FALSE(patch.OpenUnifiedDiffFile(resourceDir + L"\\patches\\binary-only.patch"));
+	EXPECT_EQ(0, patch.GetNumberOfFiles());
+	EXPECT_TRUE(patch.GetSkippedBinaryFiles().empty());
+	EXPECT_STREQ(L"\n  image.png\n  data.bin\n  doc/images/en/AddedIcon.png", patch.GetErrorMessage());
+}

@@ -835,6 +835,15 @@ bool CMainFrame::LoadViews(int line)
 			return false;
 		}
 		progDlg.Stop();
+		if (!m_Patch.GetSkippedBinaryFiles().empty())
+		{
+			CString files;
+			for (const auto& file : m_Patch.GetSkippedBinaryFiles())
+				files += L"\n  " + file;
+			CString msg;
+			msg.Format(IDS_WARN_PATCH_SKIPPEDBINARY, static_cast<LPCWSTR>(files));
+			MessageBox(msg, L"TortoiseGitMerge", MB_ICONINFORMATION);
+		}
 		if (m_Patch.GetNumberOfFiles() > 0)
 		{
 			CString betterpatchpath = m_Patch.CheckPatchPath(m_Data.m_sPatchPath);

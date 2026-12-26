@@ -1,7 +1,7 @@
 ﻿// TortoiseGitMerge - a Diff/Patch program
 
 // Copyright (C) 2006-2008, 2014 - TortoiseSVN
-// Copyright (C) 2012-2013, 2018-2019, 2021-2023 - Sven Strickroth <email@cs-ware.de>
+// Copyright (C) 2012-2013, 2018-2019, 2021-2023, 2026 - Sven Strickroth <email@cs-ware.de>
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -46,6 +46,8 @@ public:
 	CString		GetRevision2(int nIndex);
 	CString		GetFullPath(const CString& sPath, int nIndex, int fileno = 0);
 	CString		GetErrorMessage() const  {return m_sErrorMessage;}
+	/// names of files with binary changes which were skipped while parsing
+	const std::vector<CString>& GetSkippedBinaryFiles() const { return m_skippedBinaryFiles; }
 	CString		CheckPatchPath(const CString& path);
 
 protected:
@@ -86,6 +88,7 @@ protected:
 
 	std::vector<std::unique_ptr<Chunks>>	m_arFileDiffs;
 	CString						m_sErrorMessage;
+	std::vector<CString>		m_skippedBinaryFiles;
 	CFileTextLines::UnicodeType m_UnicodeType = CFileTextLines::UnicodeType::AUTOTYPE;
 
 	/**

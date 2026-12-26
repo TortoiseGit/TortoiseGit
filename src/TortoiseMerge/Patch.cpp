@@ -44,6 +44,27 @@ CPatch::~CPatch()
 void CPatch::FreeMemory()
 {
 	m_arFileDiffs.clear();
+	m_skippedBinaryFiles.clear();
+}
+
+// Extracts the (new) file name from a "diff ..." line.
+static CString ParseDiffHeaderName(const CString& line, int index)
+{
+	CString name;
+	if (CStringUtils::EndsWith(line, L'"'))
+	{
+		// a quoted path cannot contain an unescaped quote, so the last ` "` starts it
+		const std::wstring_view view(line);
+		const size_t quote = view.rfind(L" \"", view.size() - 2); // skip the closing quote
+		if (quote == std::wstring_view::npos)
+			return CString(L"Filename could not be parsed in line: ") + std::to_wstring(index).c_str();
+		name = CStringUtils::UnescapeGitQuotePath(view.substr(quote + 2));
+	}
+	else
+		name = line.Mid(line.ReverseFind(L' ') + 1);
+	if (CStringUtils::StartsWith(name, L"b/"))
+		name = name.Mid(static_cast<int>(wcslen(L"b/")));
+	return name;
 }
 
 BOOL CPatch::ParsePatchFile(CFileTextLines &PatchLines)
@@ -59,6 +80,7 @@ BOOL CPatch::ParsePatchFile(CFileTextLines &PatchLines)
 	int nRemoveLineCount = 0;
 	int nContextLineCount = 0;
 	std::map<CString, int> filenamesToPatch;
+	int lastDiffHeaderLineIndex = -1;
 	for ( ; nIndex < PatchLines.GetCount(); ++nIndex)
 	{
 		sLine = PatchLines.GetAt(nIndex);
@@ -81,6 +103,7 @@ BOOL CPatch::ParsePatchFile(CFileTextLines &PatchLines)
 							m_arFileDiffs.emplace_back(std::move(chunks));
 					}
 					chunks = std::make_unique<Chunks>();
+					lastDiffHeaderLineIndex = nIndex;
 					state = 1;
 					break;
 				}
@@ -88,6 +111,21 @@ BOOL CPatch::ParsePatchFile(CFileTextLines &PatchLines)
 			[[fallthrough]];
 			case 1:
 			{
+				// binary changes cannot be applied, skip them and remember their names
+				if (chunks && (sLine == L"GIT binary patch" || (CStringUtils::StartsWith(sLine, L"Binary files ") && CStringUtils::EndsWith(sLine, L" differ"))))
+				{
+					if (lastDiffHeaderLineIndex == -1)
+					{
+						m_sErrorMessage.Format(IDS_ERR_PATCH_UNKNOWNLINETYPE, nIndex);
+						goto errorcleanup;
+					}
+					m_skippedBinaryFiles.push_back(ParseDiffHeaderName(PatchLines.GetAt(lastDiffHeaderLineIndex), lastDiffHeaderLineIndex));
+					lastDiffHeaderLineIndex = -1;
+					chunks.reset();
+					state = 0;
+					break;
+				}
+
 				//index
 				if (CStringUtils::StartsWith(sLine, L"index "))
 				{
@@ -343,6 +381,20 @@ BOOL CPatch::ParsePatchFile(CFileTextLines &PatchLines)
 	if (chunks)
 		m_arFileDiffs.emplace_back(chunks.release());
 
+	if (m_arFileDiffs.empty() && !m_skippedBinaryFiles.empty())
+	{
+		CString files;
+		for (const auto& file : m_skippedBinaryFiles)
+			files += L"\n  " + file;
+#ifndef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
+		m_sErrorMessage.Format(IDS_ERR_PATCH_ONLYBINARY, static_cast<LPCWSTR>(files));
+#else
+		m_sErrorMessage = files;
+#endif
+		FreeMemory();
+		return FALSE;
+	}
+
 	for (size_t i = 0; i < m_arFileDiffs.size(); ++i)
 	{
 		if (filenamesToPatch[m_arFileDiffs[i]->sFilePath] > 1 && m_arFileDiffs[i]->sFilePath != L"NUL")
@@ -373,12 +425,6 @@ errorcleanup:
 
 BOOL CPatch::OpenUnifiedDiffFile(const CString& filename)
 {
-	if (!PathFileExists(filename))
-	{
-		AfxFormatString1(m_sErrorMessage, AFX_IDP_FILE_NOT_FOUND, filename);
-		return FALSE;
-	}
-
 #ifndef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
 	CCrashReport::Instance().AddFile2(filename, nullptr, L"unified diff file", CR_AF_MAKE_FILE_COPY);
 #endif

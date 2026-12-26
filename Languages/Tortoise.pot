@@ -9351,6 +9351,11 @@ msgstr ""
 msgid "The folder \n%s\ndoes not exist.\nWould you like to create it first?"
 msgstr ""
 
+#. Resource IDs: (IDS_WARN_PATCH_SKIPPEDBINARY)
+#, c-format
+msgid "The following binary files in this patch are not shown and will not be patched:\n%s"
+msgstr ""
+
 #. Resource IDs: (IDS_HOOK_ERRORMSG)
 #, c-format
 msgid "The hook script returned an error:\n%ls"
@@ -9565,6 +9570,11 @@ msgstr ""
 #. Resource IDs: (IDS_GITCONFIG_SETTING)
 #, c-format
 msgid "This option represents \"%s\" git config setting."
+msgstr ""
+
+#. Resource IDs: (IDS_ERR_PATCH_ONLYBINARY)
+#, c-format
+msgid "This patch only contains changes to binary files, which TortoiseGitMerge cannot display or apply:\n%s"
 msgstr ""
 
 #. Resource IDs: (IDS_REBASE_PRESERVEMERGES_TT)

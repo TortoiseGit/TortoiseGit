@@ -726,6 +726,10 @@ BEGIN
                             "TortoiseGitMerge cannot process this patch file. The filename ""%s"" appears more than once."
     IDS_ERR_MAINFRAME_FILECONFLICTNOVERSION 
                             "The patch does not apply cleanly to %s and no version information is given.\nPatching is not possible!"
+    IDS_ERR_PATCH_ONLYBINARY 
+                            "This patch only contains changes to binary files, which TortoiseGitMerge cannot display or apply:\n%s"
+    IDS_WARN_PATCH_SKIPPEDBINARY 
+                            "The following binary files in this patch are not shown and will not be patched:\n%s"
     IDS_MOVED_FROM_TT       "Line moved from line %ld"
     IDS_MOVED_TO_TT         "Line moved to line %ld"
 END

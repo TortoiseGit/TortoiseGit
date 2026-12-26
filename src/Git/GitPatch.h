@@ -1,6 +1,6 @@
 ﻿// TortoiseGitMerge - a Diff/Patch program
 
-// Copyright (C) 2012, 2019-2020, 2023, 2025 - TortoiseGit
+// Copyright (C) 2012, 2019-2020, 2023, 2025-2026 - TortoiseGit
 // Copyright (C) 2010-2012, 2015 - TortoiseSVN
 
 // This program is free software; you can redistribute it and/or
@@ -99,6 +99,7 @@ public:
 	 * Returns a string containing the last error message.
 	 */
 	CString					GetErrorMessage() const { return m_errorStr; }
+	const std::vector<CString>& GetSkippedBinaryFiles() const { return m_patch.GetSkippedBinaryFiles(); }
 
 	/**
 	 * Removes the file from version control
