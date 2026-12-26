@@ -100,6 +100,7 @@ public:
 	 */
 	CString					GetErrorMessage() const { return m_errorStr; }
 	const std::vector<CString>& GetSkippedBinaryFiles() const { return m_patch.GetSkippedBinaryFiles(); }
+	const std::vector<CString>& GetSkippedSubmodules() const { return m_patch.GetSkippedSubmodules(); }
 
 	/**
 	 * Removes the file from version control

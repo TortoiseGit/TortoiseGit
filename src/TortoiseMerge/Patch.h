@@ -48,6 +48,8 @@ public:
 	CString		GetErrorMessage() const  {return m_sErrorMessage;}
 	/// names of files with binary changes which were skipped while parsing
 	const std::vector<CString>& GetSkippedBinaryFiles() const { return m_skippedBinaryFiles; }
+	/// names of submodules with changes which were skipped while parsing
+	const std::vector<CString>& GetSkippedSubmodules() const { return m_skippedSubmodules; }
 	CString		CheckPatchPath(const CString& path);
 
 protected:
@@ -89,6 +91,7 @@ protected:
 	std::vector<std::unique_ptr<Chunks>>	m_arFileDiffs;
 	CString						m_sErrorMessage;
 	std::vector<CString>		m_skippedBinaryFiles;
+	std::vector<CString>		m_skippedSubmodules;
 	CFileTextLines::UnicodeType m_UnicodeType = CFileTextLines::UnicodeType::AUTOTYPE;
 
 	/**

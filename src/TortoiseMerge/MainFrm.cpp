@@ -844,6 +844,15 @@ bool CMainFrame::LoadViews(int line)
 			msg.Format(IDS_WARN_PATCH_SKIPPEDBINARY, static_cast<LPCWSTR>(files));
 			MessageBox(msg, L"TortoiseGitMerge", MB_ICONINFORMATION);
 		}
+		if (!m_Patch.GetSkippedSubmodules().empty())
+		{
+			CString submodules;
+			for (const auto& submodule : m_Patch.GetSkippedSubmodules())
+				submodules += L"\n  " + submodule;
+			CString msg;
+			msg.Format(IDS_WARN_PATCH_SKIPPEDSUBMODULE, static_cast<LPCWSTR>(submodules));
+			MessageBox(msg, L"TortoiseGitMerge", MB_ICONINFORMATION);
+		}
 		if (m_Patch.GetNumberOfFiles() > 0)
 		{
 			CString betterpatchpath = m_Patch.CheckPatchPath(m_Data.m_sPatchPath);

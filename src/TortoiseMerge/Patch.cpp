@@ -45,6 +45,7 @@ void CPatch::FreeMemory()
 {
 	m_arFileDiffs.clear();
 	m_skippedBinaryFiles.clear();
+	m_skippedSubmodules.clear();
 }
 
 // Extracts the (new) file name from a "diff ..." line.
@@ -81,12 +82,21 @@ BOOL CPatch::ParsePatchFile(CFileTextLines &PatchLines)
 	int nContextLineCount = 0;
 	std::map<CString, int> filenamesToPatch;
 	int lastDiffHeaderLineIndex = -1;
+	bool skipSubmoduleDiff = false;
 	for ( ; nIndex < PatchLines.GetCount(); ++nIndex)
 	{
 		sLine = PatchLines.GetAt(nIndex);
 		ending = PatchLines.GetLineEnding(nIndex);
 		if (ending != EOL::NoEnding)
 			ending = EOL::AutoLine;
+
+		// the changes of a submodule (Subproject commit ...) cannot be applied, skip until the next file diff
+		if (skipSubmoduleDiff)
+		{
+			if (!CStringUtils::StartsWith(sLine, L"diff "))
+				continue;
+			skipSubmoduleDiff = false;
+		}
 
 		switch (state)
 		{
@@ -122,6 +132,17 @@ BOOL CPatch::ParsePatchFile(CFileTextLines &PatchLines)
 					m_skippedBinaryFiles.push_back(ParseDiffHeaderName(PatchLines.GetAt(lastDiffHeaderLineIndex), lastDiffHeaderLineIndex));
 					lastDiffHeaderLineIndex = -1;
 					chunks.reset();
+					state = 0;
+					break;
+				}
+
+				// submodules have the mode 160000
+				if (chunks && CStringUtils::EndsWith(sLine, L" 160000") && (CStringUtils::StartsWith(sLine, L"index ") || CStringUtils::StartsWith(sLine, L"new file mode ") || CStringUtils::StartsWith(sLine, L"deleted file mode ") || CStringUtils::StartsWith(sLine, L"old mode ") || CStringUtils::StartsWith(sLine, L"new mode ")))
+				{
+					m_skippedSubmodules.push_back(ParseDiffHeaderName(PatchLines.GetAt(lastDiffHeaderLineIndex), lastDiffHeaderLineIndex));
+					lastDiffHeaderLineIndex = -1;
+					chunks.reset();
+					skipSubmoduleDiff = true;
 					state = 0;
 					break;
 				}
@@ -381,15 +402,27 @@ BOOL CPatch::ParsePatchFile(CFileTextLines &PatchLines)
 	if (chunks)
 		m_arFileDiffs.emplace_back(chunks.release());
 
-	if (m_arFileDiffs.empty() && !m_skippedBinaryFiles.empty())
+	if (m_arFileDiffs.empty() && (!m_skippedBinaryFiles.empty() || !m_skippedSubmodules.empty()))
 	{
-		CString files;
-		for (const auto& file : m_skippedBinaryFiles)
-			files += L"\n  " + file;
+		auto listFiles = [](const std::vector<CString>& names) {
+			CString files;
+			for (const auto& file : names)
+				files += L"\n  " + file;
+			return files;
+		};
 #ifndef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
-		m_sErrorMessage.Format(IDS_ERR_PATCH_ONLYBINARY, static_cast<LPCWSTR>(files));
+		CString msg;
+		if (!m_skippedBinaryFiles.empty())
+			m_sErrorMessage.Format(IDS_ERR_PATCH_ONLYBINARY, static_cast<LPCWSTR>(listFiles(m_skippedBinaryFiles)));
+		if (!m_skippedSubmodules.empty())
+		{
+			msg.Format(IDS_ERR_PATCH_ONLYSUBMODULE, static_cast<LPCWSTR>(listFiles(m_skippedSubmodules)));
+			if (!m_sErrorMessage.IsEmpty())
+				m_sErrorMessage += L"\n\n";
+			m_sErrorMessage += msg;
+		}
 #else
-		m_sErrorMessage = files;
+		m_sErrorMessage = L"Binaries:" + listFiles(m_skippedBinaryFiles) + L"\n\nSubmodules:" + listFiles(m_skippedSubmodules);
 #endif
 		FreeMemory();
 		return FALSE;

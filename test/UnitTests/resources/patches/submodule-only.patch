@@ -1,0 +1,14 @@
+diff --git a/ext/lib b/ext/lib
+index 1111111..2222222 160000
+--- a/ext/lib
++++ b/ext/lib
+@@ -1 +1 @@
+-Subproject commit 1111111111111111111111111111111111111111
++Subproject commit 2222222222222222222222222222222222222222
+diff --git a/newsub b/newsub
+new file mode 160000
+index 0000000..3333333
+--- /dev/null
++++ b/newsub
+@@ -0,0 +1 @@
++Subproject commit 3333333333333333333333333333333333333333
