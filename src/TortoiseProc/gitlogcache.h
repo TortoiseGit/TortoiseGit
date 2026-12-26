@@ -77,11 +77,6 @@ struct SLogCacheDataFileHeader
 class CGitHashMap : private std::unordered_map<CGitHash, GitRevLoglist>
 {
 public:
-	bool IsExist(const CGitHash& hash)
-	{
-		return find(hash) != end();
-	}
-
 	using std::unordered_map<CGitHash, GitRevLoglist>::begin;
 	using std::unordered_map<CGitHash, GitRevLoglist>::end;
 	using std::unordered_map<CGitHash, GitRevLoglist>::cbegin;
