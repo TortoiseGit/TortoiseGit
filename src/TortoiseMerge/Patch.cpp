@@ -373,6 +373,12 @@ errorcleanup:
 
 BOOL CPatch::OpenUnifiedDiffFile(const CString& filename)
 {
+	if (!PathFileExists(filename))
+	{
+		AfxFormatString1(m_sErrorMessage, AFX_IDP_FILE_NOT_FOUND, filename);
+		return FALSE;
+	}
+
 #ifndef GOOGLETEST_INCLUDE_GTEST_GTEST_H_
 	CCrashReport::Instance().AddFile2(filename, nullptr, L"unified diff file", CR_AF_MAKE_FILE_COPY);
 #endif
