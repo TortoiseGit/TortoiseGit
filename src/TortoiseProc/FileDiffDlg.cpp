@@ -749,7 +749,17 @@ void CFileDiffDlg::OnContextMenu(CWnd* pWnd, CPoint point)
 				browseFolder.m_style = BIF_EDITBOX | BIF_NEWDIALOGSTYLE | BIF_RETURNFSANCESTORS | BIF_RETURNONLYFSDIRS;
 				if (browseFolder.Show(GetSafeHwnd(), m_strExportDir) == CBrowseFolder::OK)
 				{
+					std::vector<std::pair<CGitHash, CTGitPath>> files;
 					POSITION pos = m_cFileList.GetFirstSelectedItemPosition();
+					while (pos)
+						files.emplace_back(m_rev2.m_CommitHash, *m_arFilteredList[m_cFileList.GetNextSelectedItem(pos)]);
+					if (CString error; g_Git.FetchMissingBlobs(files, error))
+					{
+						MessageBox(error, L"TortoiseGit", MB_ICONERROR);
+						return;
+					}
+
+					pos = m_cFileList.GetFirstSelectedItemPosition();
 					while (pos)
 					{
 						const int index = m_cFileList.GetNextSelectedItem(pos);

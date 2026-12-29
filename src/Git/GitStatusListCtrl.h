@@ -695,7 +695,7 @@ private:
 		OPEN,
 		OPEN_WITH,
 	};
-	void OpenFile(const CTGitPath* path, int mode);
+	void OpenFile(const CTGitPath* path, int mode, const CGitHash& version, bool bFetchInBackground = true);
 
 	/// Clear the status vector (contains custodial pointers)
 	void ClearStatusArray();

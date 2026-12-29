@@ -485,7 +485,7 @@ int CLogCache::SaveCache()
 			if (!bIsRebuild && GetOffset((*i).second.m_CommitHash, pIndex) != 0)
 				continue;
 
-			if (!(*i).second.m_IsDiffFiles || (*i).second.m_IsDiffFiles == 2 || (*i).second.m_CommitHash.IsEmpty() || (isShallow && m_shallowAnchors.contains((*i).second.m_CommitHash)))
+			if (!(*i).second.m_IsDiffFiles || (*i).second.m_IsDiffFiles == 2 || (*i).second.m_HasMissingBlobs || (*i).second.m_CommitHash.IsEmpty() || (isShallow && m_shallowAnchors.contains((*i).second.m_CommitHash)))
 				continue;
 
 			LARGE_INTEGER offset{};

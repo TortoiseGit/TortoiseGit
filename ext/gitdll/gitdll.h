@@ -132,6 +132,7 @@ GITDLL_API int git_diff_flush(GIT_DIFF diff);
 GITDLL_API int git_close_diff(GIT_DIFF diff);
 
 
+// *IsBin is 2 if a blob of the file is missing in a partial clone, so its line counts are unknown
 GITDLL_API int git_get_diff_file(GIT_DIFF diff, GIT_FILE file, int i, char** newname, char** oldname, int* IsDir, char* status, int* IsBin, int* inc, int* dec);
 
 
@@ -169,6 +170,7 @@ typedef struct GIT_OBJECT_OID GIT_OBJECT_OIDi;
 typedef int each_reflog_ent_fn(const char* refname, GIT_OBJECT_OIDi* old_oid, GIT_OBJECT_OIDi* new_oid, const char* committer, unsigned long long timestamp, int tz, const char* msg, void* cb_data);
 GITDLL_API int git_for_each_reflog_ent(const char *ref, each_reflog_ent_fn fn, void *cb_data);
 
+#define GIT_CHECKOUT_FILE_MISSING_BLOB 1
 GITDLL_API int git_checkout_file(const char* ref, const char* path, char* outputpath);
 
 GITDLL_API int git_get_config(const char *key, char *buffer, int size);

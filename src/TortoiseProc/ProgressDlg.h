@@ -117,9 +117,12 @@ private:
 	CGestureEnabledControlTmpl<CRichEditCtrl> m_Log;
 	CAnimateCtrl			m_Animate;
 	CStatic					m_CurrentWork;
-	CWinThread*				m_pThread;
 
+protected:
+	CWinThread*				m_pThread;
 	volatile bool			m_bAbort;
+
+private:
 	bool					m_bDone;
 	ULONGLONG				m_startTick;
 

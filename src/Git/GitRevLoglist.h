@@ -1,6 +1,6 @@
 ﻿// TortoiseGit - a Windows shell extension for easy version control
 
-// Copyright (C) 2008-2025 - TortoiseGit
+// Copyright (C) 2008-2026 - TortoiseGit
 
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -103,6 +103,7 @@ public:
 	static std::atomic<std::shared_ptr<CGitMailmap>> s_Mailmap;
 
 	volatile LONG m_IsDiffFiles = FALSE;
+	bool m_HasMissingBlobs = false; // in a partial clone, so some line counts are unknown and must not be cached
 
 	CALL_UPDATE_DIFF_ASYNC* m_CallDiffAsync = nullptr;
 
