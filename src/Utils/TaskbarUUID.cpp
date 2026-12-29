@@ -81,6 +81,7 @@ std::wstring GetTaskIDPerUUID(LPCWSTR uuid /*= nullptr */)
 
 #ifdef __AFXWIN_H__
 extern CString g_sGroupingUUID;
+extern CString g_sGroupingPath;
 extern CString g_sGroupingIcon;
 extern bool g_bGroupingRemoveIcon;
 #endif
@@ -94,16 +95,20 @@ void SetUUIDOverlayIcon( HWND hWnd )
 		return;
 
 	std::wstring uuid;
+	std::wstring path;
 	std::wstring sicon;
 	bool bRemoveicon = false;
 #ifdef __AFXWIN_H__
 	uuid = g_sGroupingUUID;
+	path = g_sGroupingPath;
 	sicon = g_sGroupingIcon;
 	bRemoveicon = g_bGroupingRemoveIcon;
 #else
 	CCmdLineParser parser(GetCommandLine());
 	if (parser.HasVal(L"groupuuid"))
 		uuid = parser.GetVal(L"groupuuid");
+	if (parser.HasVal(L"grouppath"))
+		path = parser.GetVal(L"grouppath");
 #endif
 	if (uuid.empty())
 		return;
@@ -185,5 +190,8 @@ void SetUUIDOverlayIcon( HWND hWnd )
 
 		icon = ::CreateIcon(nullptr, iconWidth, iconHeight, 1, 32, AND.get(), reinterpret_cast<BYTE*>(XOR.get()));
 	}
-	pTaskbarInterface->SetOverlayIcon(hWnd, icon, uuid.c_str());
+	// Describe the overlay by the repository it marks, because screen readers read the description
+	// and some taskbar replacements show it as the tooltip. Without the path, leave it out rather than
+	// show the UUID, which is a hash that means nothing to users.
+	pTaskbarInterface->SetOverlayIcon(hWnd, icon, path.empty() ? nullptr : path.c_str());
 }

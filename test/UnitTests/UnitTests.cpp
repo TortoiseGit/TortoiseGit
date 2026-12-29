@@ -33,3 +33,4 @@ int _tmain(int argc, _TCHAR* argv[])
 }
 
 CString g_sGroupingUUID;
+CString g_sGroupingPath;

@@ -71,6 +71,7 @@ CTortoiseGitBlameApp::~CTortoiseGitBlameApp()
 // The one and only CTortoiseGitBlameApp object
 CTortoiseGitBlameApp theApp;
 CString g_sGroupingUUID;
+CString g_sGroupingPath;
 CString g_sGroupingIcon;
 bool g_bGroupingRemoveIcon = false;
 
@@ -143,6 +144,7 @@ BOOL CTortoiseGitBlameApp::InitInstance()
 
 	CCmdLineParser parser(m_lpCmdLine);
 	g_sGroupingUUID = parser.GetVal(L"groupuuid");
+	g_sGroupingPath = parser.GetVal(L"grouppath");
 
 	// Parse command line for standard shell commands, DDE, file open
 	CCommandLineInfo cmdInfo;

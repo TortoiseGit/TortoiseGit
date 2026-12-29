@@ -64,7 +64,8 @@ std::wstring GetTaskIDPerUUID(LPCWSTR uuid = nullptr);
  * \endcode
  *
  * The repository uuid is used by examining the command line of the process:
- * it must be set with /groupuuid:"uuid".
+ * it must be set with /groupuuid:"uuid". The repository path, set with
+ * /grouppath:"path", becomes the overlay's description for screen readers.
  */
 void SetUUIDOverlayIcon(HWND hWnd);
 
