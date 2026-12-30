@@ -22,6 +22,7 @@
 #include "StringUtils.h"
 #include "PathUtils.h"
 #include "DirFileEnum.h"
+#include "gtest_helper.h"
 
 enum config
 {
@@ -204,18 +205,10 @@ protected:
 	virtual void SetUp() override
 	{
 		CBasicGitFixture::SetUp();
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe init", &output, CP_UTF8));
-		EXPECT_STRNE(L"", output);
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe config core.autocrlf false", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe config user.name User", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
-		output.Empty();
-		EXPECT_EQ(0, m_Git.Run(L"git.exe config user.email user@example.com", &output, CP_UTF8));
-		EXPECT_STREQ(L"", output);
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q");
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config core.autocrlf false");
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config user.name User");
+		EXPECT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe config user.email user@example.com");
 	}
 };
 
@@ -225,8 +218,6 @@ protected:
 	virtual void SetUp() override
 	{
 		CBasicGitFixture::SetUp();
-		CString output;
-		EXPECT_EQ(0, m_Git.Run(L"git.exe init --bare", &output, CP_UTF8));
-		EXPECT_STRNE(L"", output);
+		ASSERT_GIT_RUN_OK_EMPTY(m_Git, L"git.exe init -q --bare");
 	}
 };

@@ -44,6 +44,7 @@ namespace
 		BYTE_VECTOR blameData;
 		BYTE_VECTOR err;
 		EXPECT_EQ(0, g_Git.Run(cmd, &blameData, &err));
+		EXPECT_STREQ(L"", static_cast<CString>(err));
 		return blameData;
 	}
 

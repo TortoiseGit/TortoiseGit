@@ -458,11 +458,10 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineAdded)
 			ExpectLineRangeIncludedAsIs(base, temp, 5, 5, 4);
 			ExpectLineIncludedAsIs(base, temp, { {10, 9} });
 
-			CString cmd, out;
+			CString out;
 			EXPECT_EQ(0, g_Git.ApplyPatchToIndex(static_cast<LPCWSTR>(StagingOperations::WritePatchBufferToTemporaryFile(tempbuf)), &out));
 			EXPECT_STREQ(L"", out);
-			cmd.Format(L"git.exe reset --hard HEAD");
-			EXPECT_EQ(0, g_Git.Run(cmd, &out, CP_UTF8));
+			EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe reset --hard HEAD");
 		}
 	}
 
@@ -482,11 +481,10 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineAdded)
 		ExpectOldLineTurnedIntoContext(base, temp, { {7, 7} });
 		ExpectLineRangeIncludedAsIs(base, temp, 8, 8, 3);
 
-		CString cmd, out;
+		CString out;
 		EXPECT_EQ(0, g_Git.ApplyPatchToIndex(static_cast<LPCWSTR>(StagingOperations::WritePatchBufferToTemporaryFile(tempbuf)), &out));
 		EXPECT_STREQ(L"", out);
-		cmd.Format(L"git.exe reset --hard HEAD");
-		EXPECT_EQ(0, g_Git.Run(cmd, &out, CP_UTF8));
+		EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe reset --hard HEAD");
 	}
 
 	// This will stage a newline and unstage it back
@@ -498,7 +496,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineAdded)
 		CDiffLinesForStaging temp(tempbuf.c_str(), 11, 0, 0); // the temporary patch should have 11 lines, 0 and 0 don't matter here
 		ExpectLineRangeIncludedAsIs(base, temp, 0, 0, 11); // full patch
 
-		CString cmd, out;
+		CString out;
 		EXPECT_EQ(0, g_Git.ApplyPatchToIndex(static_cast<LPCWSTR>(StagingOperations::WritePatchBufferToTemporaryFile(tempbuf)), &out));
 		EXPECT_STREQ(L"", out);
 
@@ -509,8 +507,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineAdded)
 		EXPECT_EQ(0, g_Git.ApplyPatchToIndexReverse(static_cast<LPCWSTR>(StagingOperations::WritePatchBufferToTemporaryFile(tempbuf)), &out));
 		EXPECT_STREQ(L"", out);
 
-		cmd.Format(L"git.exe reset --hard HEAD");
-		EXPECT_EQ(0, g_Git.Run(cmd, &out, CP_UTF8));
+		EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe reset --hard HEAD");
 	}
 }
 
@@ -532,11 +529,10 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineLastLineModified)
 			ExpectLineRangeIncludedAsIs(base, temp, 5, 5, 4);
 			ExpectLineIncludedAsIs(base, temp, { {11, 9} });
 
-			CString cmd, out;
+			CString out;
 			EXPECT_EQ(0, g_Git.ApplyPatchToIndex(static_cast<LPCWSTR>(StagingOperations::WritePatchBufferToTemporaryFile(tempbuf)), &out));
 			EXPECT_STREQ(L"", out);
-			cmd.Format(L"git.exe reset --hard HEAD");
-			EXPECT_EQ(0, g_Git.Run(cmd, &out, CP_UTF8));
+			EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe reset --hard HEAD");
 		}
 	}
 
@@ -557,11 +553,10 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineLastLineModified)
 		ExpectOldLineTurnedIntoContext(base, temp, { {7, 7} });
 		ExpectLineRangeIncludedAsIs(base, temp, 8, 8, 4);
 
-		CString cmd, out;
+		CString out;
 		EXPECT_EQ(0, g_Git.ApplyPatchToIndex(static_cast<LPCWSTR>(StagingOperations::WritePatchBufferToTemporaryFile(tempbuf)), &out));
 		EXPECT_STREQ(L"", out);
-		cmd.Format(L"git.exe reset --hard HEAD");
-		EXPECT_EQ(0, g_Git.Run(cmd, &out, CP_UTF8));
+		EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe reset --hard HEAD");
 	}
 
 	// This will stage a "34" with newline being concatenated onto the old "3" without newline  (3 no newline -> 334 newline)
@@ -578,11 +573,10 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineLastLineModified)
 		ExpectLineRangeIncludedAsIs(base, temp, 8, 8, 2);
 		ExpectLineIncludedAsIs(base, temp, { {11, 10} });
 
-		CString cmd, out;
+		CString out;
 		EXPECT_EQ(0, g_Git.ApplyPatchToIndex(static_cast<LPCWSTR>(StagingOperations::WritePatchBufferToTemporaryFile(tempbuf)), &out));
 		EXPECT_STREQ(L"", out);
-		cmd.Format(L"git.exe reset --hard HEAD");
-		EXPECT_EQ(0, g_Git.Run(cmd, &out, CP_UTF8));
+		EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe reset --hard HEAD");
 	}
 
 	// This will stage a modification in the last line and unstage it back
@@ -594,7 +588,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineLastLineModified)
 		CDiffLinesForStaging temp(tempbuf.c_str(), 12, 0, 0); // the temporary patch should have 12 lines, 0 and 0 don't matter here
 		ExpectLineRangeIncludedAsIs(base, temp, 0, 0, 12); // full patch
 
-		CString cmd, out;
+		CString out;
 		EXPECT_EQ(0, g_Git.ApplyPatchToIndex(static_cast<LPCWSTR>(StagingOperations::WritePatchBufferToTemporaryFile(tempbuf)), &out));
 		EXPECT_STREQ(L"", out);
 
@@ -605,8 +599,7 @@ TEST_P(CBasicGitWithPartialStagingRepositoryFixture, NoNewlineLastLineModified)
 		EXPECT_EQ(0, g_Git.ApplyPatchToIndexReverse(static_cast<LPCWSTR>(StagingOperations::WritePatchBufferToTemporaryFile(tempbuf)), &out));
 		EXPECT_STREQ(L"", out);
 
-		cmd.Format(L"git.exe reset --hard HEAD");
-		EXPECT_EQ(0, g_Git.Run(cmd, &out, CP_UTF8));
+		EXPECT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe reset --hard HEAD");
 	}
 }
 

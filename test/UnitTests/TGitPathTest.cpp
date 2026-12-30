@@ -24,6 +24,7 @@
 #include "StringUtils.h"
 #include "PreserveChdir.h"
 #include "AutoTempDir.h"
+#include "gtest_helper.h"
 
 TEST(CTGitPath, GetDirectoryTest)
 {
@@ -2111,18 +2112,17 @@ TEST(CTGitPath, HashStashDir)
 	CString file(tmpDir.GetTempDir() + L"\\file");
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, L"don't care"));
 
-	CString output;
-	EXPECT_EQ(0, g_Git.Run(L"git add file", &output, CP_UTF8));
-	EXPECT_EQ(0, g_Git.Run(L"git commit -m \"test\"", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe add file");
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe commit -m \"test\"");
 	EXPECT_TRUE(CStringUtils::WriteStringToTextFile(file, L"don't care even more"));
-	EXPECT_EQ(0, g_Git.Run(L"git stash", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe stash");
 	EXPECT_TRUE(path.HasStashDir());
 
 	// check for packed stash
-	EXPECT_EQ(0, g_Git.Run(L"git pack-refs --all", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe pack-refs --all");
 	EXPECT_TRUE(path.HasStashDir());
 
-	EXPECT_EQ(0, g_Git.Run(L"git stash clear", &output, CP_UTF8));
+	ASSERT_GIT_RUN_OK_EMPTY(g_Git, L"git.exe stash clear");
 	EXPECT_FALSE(path.HasStashDir());
 
 	file = tmpDir.GetTempDir() + L"\\.git\\packed-refs";
